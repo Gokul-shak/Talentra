@@ -1,1 +1,3 @@
 # Talentra
+
+skibidi sigma
