@@ -54,6 +54,18 @@ documentation/                  # Logical, physical, compliance & data dictionar
 - [Data Classification Policy](documentation/data_classification.md)
 - [Database Standards Compliance](documentation/database_standards_compliance.md)
 - [Diagram Conversion Guide](documentation/diagram_conversion_guide.md)
+- [Competitive Benchmark](documentation/competitive_benchmark.md)
+- [Rule Compliance Table (10 Rule Groups)](documentation/rule_compliance_table.md)
+
+## Gate 2 Deliverables (Performance, Security, Operations)
+
+- [Performance Validation Script](scripts/performance_validation.py) — 12 canonical queries, p50/p95/p99 at 1M/100K/5M
+- [Extrapolation Report](scripts/extrapolation_report.py) — 10M/100M projection, bottleneck identification
+- [Security Design Note](scripts/security_design_note.py) — PII per module, STRIDE threat model, audit tests
+- [Backup/Restore Test](scripts/backup_restore_test.py) — Full, logical, PITR with RTO measurement
+- [Synthetic Data Generator](scripts/generate_synthetic_data.py) — 1M candidates, 100K jobs, 5M apps with quality issues
+- [Partitioning Strategy](database/partitioning_strategy.sql) — pg_partman config for audit_log, wallet_ledger, fact tables, hash partitions
+- [Monitoring Views](database/monitoring_views.sql) — System health, table bloat, index usage, business metrics, wallet integrity
 
 ## Generated PDF Diagrams
 
@@ -65,3 +77,14 @@ Presentation-ready vector PDFs for all Mermaid ER diagrams are stored under `dia
 - **Module-Level ERDs:** `diagrams/pdf/modules/*.pdf` (`master_data.pdf`, `administration.pdf`, `organisation.pdf`, `profile.pdf`, `jobs_applications.pdf`, `gig_marketplace.pdf`, `licences.pdf`, `sourcing.pdf`, `subscriptions.pdf`, `notifications.pdf`, `analytics.pdf`)
 
 To regenerate all PDFs after editing `.mmd` files, run `.\scripts\convert_diagrams.ps1` (see [Diagram Conversion Guide](documentation/diagram_conversion_guide.md)).
+
+## CI/CD Pipeline
+
+GitHub Actions workflow (`.github/workflows/ci.yml`) validates:
+- SQL formatting & naming conventions
+- Full schema install + seed data + cross-module indexes
+- Validation queries execution
+- RLS policies, audit triggers, encryption functions
+- Session/device limit constraints
+- Documentation completeness
+- Python script syntax

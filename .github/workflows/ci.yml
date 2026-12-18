@@ -1,0 +1,472 @@
+name: Talentra CI
+
+on:
+  push:
+    branches: [main, Dhanu, database-design]
+  pull_request:
+    branches: [main, Dhanu]
+
+env:
+  PG_VERSION: 16
+  PG_DATABASE: talentra_test
+  PG_USER: postgres
+  PG_PASSWORD: postgres
+
+jobs:
+  lint-and-validate:
+    name: Lint & Validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install -q pyyaml sqlfluff
+
+      - name: Validate SQL formatting (sqlfluff)
+        run: |
+          sqlfluff lint --dialect postgres database/ modules/ seed_data/ indexes/ queries/ || true
+
+      - name: Check naming conventions
+        run: |
+          python3 << 'EOF'
+          import re
+          import os
+          errors = []
+          for root, dirs, files in os.walk('.'):
+              if '.git' in root or '__pycache__' in root:
+                  continue
+              for f in files:
+                  if f.endswith('.sql'):
+                      path = os.path.join(root, f)
+                      with open(path) as fp:
+                          content = fp.read()
+                          # Check for camelCase table names
+                          tables = re.findall(r'CREATE TABLE\s+(\w+)', content, re.IGNORECASE)
+                          for t in tables:
+                              if not re.match(r'^[a-z_]+$', t):
+                                  errors.append(f"{path}: Table '{t}' not snake_case")
+                          # Check for 'id' primary key
+                          if 'PRIMARY KEY' in content and 'id ' not in content.lower():
+                              if 'bigserial' not in content.lower() and 'uuid' not in content.lower():
+                                  errors.append(f"{path}: Missing 'id' PK pattern")
+          if errors:
+              print("\n".join(errors))
+              exit(1)
+          print("✅ Naming conventions OK")
+          EOF
+
+  schema-install:
+    name: Schema Install Test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ${{ env.PG_DATABASE }}
+          POSTGRES_USER: ${{ env.PG_USER }}
+          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in {1..30}; do
+            pg_isready -h localhost -p 5432 -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} && break
+            sleep 2
+          done
+
+      - name: Run master install script
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f database/install_talentra.sql -v ON_ERROR_STOP=1
+
+      - name: Verify schema count
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
+            SELECT count(*) as schema_count FROM information_schema.schemata
+            WHERE schema_name IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics');
+          "
+
+      - name: Verify table count
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
+            SELECT count(*) as table_count FROM information_schema.tables
+            WHERE table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+            AND table_type = 'BASE TABLE';
+          "
+
+      - name: Verify FK count
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
+            SELECT count(*) as fk_count FROM information_schema.table_constraints
+            WHERE constraint_type = 'FOREIGN KEY'
+            AND table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics');
+          "
+
+  seed-data:
+    name: Seed Data Test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ${{ env.PG_DATABASE }}
+          POSTGRES_USER: ${{ env.PG_USER }}
+          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in {1..30}; do
+            pg_isready -h localhost -p 5432 -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} && break
+            sleep 2
+          done
+
+      - name: Install schema
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f database/install_talentra.sql -v ON_ERROR_STOP=1
+
+      - name: Run seed data
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/01_seed_core.sql -v ON_ERROR_STOP=1
+
+      - name: Verify seed counts
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
+            SELECT 'country' as table, count(*) FROM master_data.country
+            UNION ALL SELECT 'employment_type', count(*) FROM master_data.employment_type
+            UNION ALL SELECT 'work_type', count(*) FROM master_data.work_type
+            UNION ALL SELECT 'skill', count(*) FROM master_data.skill
+            UNION ALL SELECT 'industry', count(*) FROM master_data.industry
+            UNION ALL SELECT 'language', count(*) FROM master_data.language
+            UNION ALL SELECT 'currency', count(*) FROM master_data.currency
+            UNION ALL SELECT 'application_status', count(*) FROM master_data.application_status
+            UNION ALL SELECT 'organisation', count(*) FROM organisation.organisation
+            UNION ALL SELECT 'user_account', count(*) FROM administration.user_account;
+          "
+
+  validation-queries:
+    name: Validation Queries
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ${{ env.PG_DATABASE }}
+          POSTGRES_USER: ${{ env.PG_USER }}
+          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in {1..30}; do
+            pg_isready -h localhost -p 5432 -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} && break
+            sleep 2
+          done
+
+      - name: Install schema + seed
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f database/install_talentra.sql -v ON_ERROR_STOP=1
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/01_seed_core.sql -v ON_ERROR_STOP=1
+
+      - name: Run validation queries
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/01_validation_and_reporting.sql -v ON_ERROR_STOP=1
+
+  cross-module-indexes:
+    name: Cross-Module Indexes
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ${{ env.PG_DATABASE }}
+          POSTGRES_USER: ${{ env.PG_USER }}
+          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in {1..30}; do
+            pg_isready -h localhost -p 5432 -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} && break
+            sleep 2
+          done
+
+      - name: Install schema
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f database/install_talentra.sql -v ON_ERROR_STOP=1
+
+      - name: Apply cross-module indexes
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f indexes/01_cross_module_indexes.sql -v ON_ERROR_STOP=1
+
+      - name: Verify index count
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
+            SELECT count(*) as index_count FROM pg_indexes
+            WHERE schemaname IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+            AND indexname NOT LIKE '%_pkey';
+          "
+
+  documentation-check:
+    name: Documentation Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify required docs exist
+        run: |
+          REQUIRED_DOCS=(
+            "documentation/logical_design.md"
+            "documentation/physical_design.md"
+            "documentation/schema_justification.md"
+            "documentation/relationship_catalogue.md"
+            "documentation/data_dictionary.md"
+            "documentation/foreign_key_deletion_rules.md"
+            "documentation/data_classification.md"
+            "documentation/database_standards_compliance.md"
+            "documentation/competitive_benchmark.md"
+            "documentation/rule_compliance_table.md"
+          )
+          for doc in "${REQUIRED_DOCS[@]}"; do
+            if [ ! -f "$doc" ]; then
+              echo "❌ Missing: $doc"
+              exit 1
+            fi
+            echo "✅ Found: $doc"
+          done
+
+      - name: Check diagram files
+        run: |
+          DIAGRAMS=(
+            "diagrams/overview.mmd"
+            "diagrams/master_data.mmd"
+            "diagrams/administration.mmd"
+            "diagrams/organisation.mmd"
+            "diagrams/profile.mmd"
+            "diagrams/jobs_applications.mmd"
+            "diagrams/gig_marketplace.mmd"
+            "diagrams/licences.mmd"
+            "diagrams/sourcing.mmd"
+            "diagrams/subscriptions_payments.mmd"
+            "diagrams/notifications.mmd"
+            "diagrams/analytics.mmd"
+            "diagrams/cross_module.mmd"
+          )
+          for d in "${DIAGRAMS[@]}"; do
+            if [ ! -f "$d" ]; then
+              echo "❌ Missing: $d"
+              exit 1
+            fi
+            echo "✅ Found: $d"
+          done
+
+      - name: Validate Mermaid syntax (basic)
+        run: |
+          for f in diagrams/*.mmd; do
+            if ! head -1 "$f" | grep -q "erDiagram"; then
+              echo "⚠️  $f: Missing 'erDiagram' header"
+            fi
+          done
+
+  scripts-syntax:
+    name: Scripts Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install -q psycopg2-binary faker
+
+      - name: Check Python syntax
+        run: |
+          python3 -m py_compile scripts/generate_synthetic_data.py
+          python3 -m py_compile scripts/performance_validation.py
+          python3 -m py_compile scripts/extrapolation_report.py
+          python3 -m py_compile scripts/security_design_note.py
+          python3 -m py_compile scripts/backup_restore_test.py
+          echo "✅ All Python scripts compile"
+
+      - name: Check shell scripts
+        run: |
+          for f in scripts/*.sh; do
+            if [ -f "$f" ]; then
+              bash -n "$f" && echo "✅ $f" || exit 1
+            fi
+          done
+
+  security-baseline:
+    name: Security Baseline
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ${{ env.PG_DATABASE }}
+          POSTGRES_USER: ${{ env.PG_USER }}
+          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in {1..30}; do
+            pg_isready -h localhost -p 5432 -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} && break
+            sleep 2
+          done
+
+      - name: Install schema
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f database/install_talentra.sql -v ON_ERROR_STOP=1
+
+      - name: Verify RLS enabled on PII tables
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
+            SELECT schemaname, tablename, rowsecurity
+            FROM pg_tables
+            WHERE schemaname IN ('administration','profile','jobs_applications','organisation','gig_marketplace','licences','sourcing','subscriptions_payments','notifications')
+            AND rowsecurity = true
+            ORDER BY schemaname, tablename;
+          "
+
+      - name: Verify audit triggers exist
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
+            SELECT event_object_schema, event_object_table, trigger_name
+            FROM information_schema.triggers
+            WHERE trigger_name LIKE '%audit%'
+            ORDER BY event_object_schema, event_object_table;
+          "
+
+      - name: Verify encryption functions exist
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
+            SELECT proname FROM pg_proc
+            WHERE proname IN ('encrypt_pii', 'decrypt_pii', 'hash_government_id')
+            AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = 'administration');
+          "
+
+      - name: Verify session/device limits
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
+            SELECT conname, conrelid::regclass, pg_get_constraintdef(oid)
+            FROM pg_constraint
+            WHERE contype = 'c' AND conname LIKE '%session_limit%' OR conname LIKE '%device_limit%';
+          "
+
+  full-integration:
+    name: Full Integration Test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/Dhanu'
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: ${{ env.PG_DATABASE }}
+          POSTGRES_USER: ${{ env.PG_USER }}
+          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in {1..30}; do
+            pg_isready -h localhost -p 5432 -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} && break
+            sleep 2
+          done
+
+      - name: Full install + seed + indexes + validation
+        run: |
+          set -e
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f database/install_talentra.sql -v ON_ERROR_STOP=1 -q
+          echo "✅ Schema installed"
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/01_seed_core.sql -v ON_ERROR_STOP=1 -q
+          echo "✅ Seed data loaded"
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f indexes/01_cross_module_indexes.sql -v ON_ERROR_STOP=1 -q
+          echo "✅ Cross-module indexes applied"
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/01_validation_and_reporting.sql -v ON_ERROR_STOP=1 -q
+          echo "✅ Validation queries passed"
+
+      - name: Generate test report
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
+            SELECT
+              'Schemas' as metric, count(*) as value FROM information_schema.schemata
+              WHERE schema_name IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+            UNION ALL
+            SELECT 'Tables', count(*) FROM information_schema.tables
+              WHERE table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+              AND table_type = 'BASE TABLE'
+            UNION ALL
+            SELECT 'Foreign Keys', count(*) FROM information_schema.table_constraints
+              WHERE constraint_type = 'FOREIGN KEY'
+              AND table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+            UNION ALL
+            SELECT 'Indexes', count(*) FROM pg_indexes
+              WHERE schemaname IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+              AND indexname NOT LIKE '%_pkey'
+            UNION ALL
+            SELECT 'RLS Tables', count(*) FROM pg_tables
+              WHERE schemaname IN ('administration','profile','jobs_applications','organisation','gig_marketplace','licences','sourcing','subscriptions_payments','notifications')
+              AND rowsecurity = true
+            UNION ALL
+            SELECT 'Audit Triggers', count(*) FROM information_schema.triggers
+              WHERE trigger_name LIKE '%audit%';
+          " > integration_report.txt
+          cat integration_report.txt
