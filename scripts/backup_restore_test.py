@@ -5,11 +5,9 @@ Tests full backup, incremental backup, point-in-time recovery, and measures RTO/
 """
 
 import os
-import sys
 import time
 import json
 import subprocess
-import tempfile
 import shutil
 from datetime import datetime, timedelta
 
