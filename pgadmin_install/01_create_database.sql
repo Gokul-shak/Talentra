@@ -7,12 +7,18 @@
 --                transaction block.
 -- =============================================================================
 
-SELECT 'CREATE DATABASE talentra WITH ENCODING = ''UTF8'' TEMPLATE = template0'
-WHERE NOT EXISTS (
-    SELECT 1 FROM pg_database WHERE datname = 'talentra'
-);
+-- Create database if not exists (PostgreSQL doesn't support IF NOT EXISTS for CREATE DATABASE)
+-- Use a DO block to handle this conditionally
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'talentra') THEN
+        EXECUTE 'CREATE DATABASE talentra WITH ENCODING = ''UTF8'' TEMPLATE = template0';
+    END IF;
+END $$;
 
--- Connect to 'talentra' database in PgAdmin after running this
+-- After running this, CONNECT TO 'talentra' DATABASE in PgAdmin before running remaining scripts
 
-ALTER DATABASE talentra SET timezone TO 'UTC';
-ALTER DATABASE talentra SET client_encoding TO 'UTF8';
+-- These ALTER DATABASE commands must run while connected to 'talentra' database
+-- Run them separately after switching connection in PgAdmin:
+-- ALTER DATABASE talentra SET timezone TO 'UTC';
+-- ALTER DATABASE talentra SET client_encoding TO 'UTF8';
