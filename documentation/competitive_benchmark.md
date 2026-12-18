@@ -2,7 +2,7 @@
 
 **Version:** 1.0  
 **Date:** 2026-12-18  
-**Classification:** INTERNAL - PRODUCT STRATEGY  
+**Classification:** INTERNAL — PRODUCT STRATEGY  
 **Tier:** 3 (Platform Differentiation)
 
 ---
@@ -224,7 +224,7 @@ This document benchmarks Talentra's database schema capabilities against three m
 2. **Org Hierarchy + Composite FKs** — Unique multi-tenant security model. Document as IP.
 3. **Licence Verification** — Niche but high-value for healthcare/finance verticals.
 4. **Wallet/Ledger** — Append-only financial audit trail is enterprise-grade.
-4. **Skill Gap Analysis** — Built into SQL, not external ML. Extend to learning recommendations.
+5. **Skill Gap Analysis** — Built into SQL, not external ML. Extend to learning recommendations.
 
 ---
 

@@ -93,6 +93,7 @@
 -- VALIDATION: Health Checks
 -- ============================================================
 -- queries/01_validation_and_reporting.sql
+-- queries/00_complete_verification.sql
 
 -- ============================================================
 -- Note: All module files (01_tables.sql, 02_constraints.sql, 03_indexes.sql)

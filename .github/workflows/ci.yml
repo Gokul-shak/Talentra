@@ -2,9 +2,9 @@ name: Talentra CI
 
 on:
   push:
-    branches: [main, Dhanu, database-design]
+    branches: [main, Dhanu, Gokul, database-design]
   pull_request:
-    branches: [main, Dhanu]
+    branches: [main, Dhanu, Gokul]
 
 env:
   PG_VERSION: 16
@@ -263,6 +263,9 @@ jobs:
             "documentation/database_standards_compliance.md"
             "documentation/competitive_benchmark.md"
             "documentation/rule_compliance_table.md"
+            "documentation/performance_report.md"
+            "documentation/security_design.md"
+            "documentation/backup_restore.md"
           )
           for doc in "${REQUIRED_DOCS[@]}"; do
             if [ ! -f "$doc" ]; then
