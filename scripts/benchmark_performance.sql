@@ -9,12 +9,13 @@
 -- QUERY 1: Candidate search by skills (high volume)
 -- ============================================================
 -- Expected: Index scan on candidate_skill(skill_id) + candidate(is_actively_looking)
+-- Note: candidate_skill does NOT have deleted_at (junction table without soft delete)
 EXPLAIN ANALYZE
 SELECT c.id, c.headline, c.total_experience_years, c.current_salary_min,
        c.expected_salary_min, c.profile_completion_score, c.last_active_at,
        array_agg(s.name) as skills
 FROM profile.candidate c
-JOIN profile.candidate_skill cs ON cs.candidate_id = c.id AND cs.deleted_at IS NULL
+JOIN profile.candidate_skill cs ON cs.candidate_id = c.id
 JOIN master_data.skill s ON s.id = cs.skill_id
 WHERE s.name ILIKE ANY (ARRAY['%Python%', '%Java%', '%React%'])
   AND c.total_experience_years BETWEEN 2 AND 8
@@ -80,13 +81,15 @@ ORDER BY jp.published_at DESC;
 -- QUERY 5: Candidate profile with skills & experience (PK lookup)
 -- ============================================================
 -- Expected: PK lookup on candidate + index joins
+-- Note: candidate_skill does NOT have deleted_at (junction table)
+-- Note: work_experience DOES have deleted_at
 EXPLAIN ANALYZE
 SELECT c.*, u.first_name, u.last_name, u.email, u.phone_e164,
        array_agg(jsonb_build_object('skill', s.name, 'level', cs.proficiency_level, 'years', cs.years_experience)) as skills,
        array_agg(jsonb_build_object('company', we.company_name, 'role', we.role_title, 'start', we.start_date, 'end', we.end_date)) as experience
 FROM profile.candidate c
 JOIN administration.user_account u ON u.id = c.user_account_id
-LEFT JOIN profile.candidate_skill cs ON cs.candidate_id = c.id AND cs.deleted_at IS NULL
+LEFT JOIN profile.candidate_skill cs ON cs.candidate_id = c.id
 LEFT JOIN master_data.skill s ON s.id = cs.skill_id
 LEFT JOIN profile.work_experience we ON we.candidate_id = c.id AND we.deleted_at IS NULL
 WHERE c.id = 1
@@ -96,12 +99,14 @@ GROUP BY c.id, u.id;
 -- QUERY 6: Skill gap analysis (analytical)
 -- ============================================================
 -- Expected: Seq scan on skill + index lookups on candidate_skill, job_posting_skill
+-- Note: candidate_skill does NOT have deleted_at (junction table)
+-- Note: job_posting_skill does NOT have deleted_at (junction table)
 EXPLAIN ANALYZE
 SELECT s.name as skill_name, s.category,
        COUNT(DISTINCT cs.candidate_id) as candidate_count,
        COUNT(DISTINCT js.job_posting_id) as job_demand
 FROM master_data.skill s
-LEFT JOIN profile.candidate_skill cs ON cs.skill_id = s.id AND cs.deleted_at IS NULL
+LEFT JOIN profile.candidate_skill cs ON cs.skill_id = s.id
 LEFT JOIN jobs_applications.job_posting_skill js ON js.skill_id = s.id
 LEFT JOIN jobs_applications.job_posting jp ON jp.id = js.job_posting_id AND jp.publishing_status = 'PUBLISHED' AND jp.deleted_at IS NULL
 WHERE s.deleted_at IS NULL

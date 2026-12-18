@@ -403,7 +403,7 @@ DELETE FROM master_data.country WHERE iso_alpha2 = 'XX';
 SELECT c.id, c.headline, c.total_experience_years, c.profile_completion_score,
        array_agg(s.name) as skills
 FROM profile.candidate c
-JOIN profile.candidate_skill cs ON cs.candidate_id = c.id AND cs.deleted_at IS NULL
+JOIN profile.candidate_skill cs ON cs.candidate_id = c.id
 JOIN master_data.skill s ON s.id = cs.skill_id
 WHERE c.deleted_at IS NULL
   AND c.is_actively_looking = true
@@ -521,7 +521,7 @@ EXPLAIN ANALYZE
 SELECT c.id, c.headline, c.total_experience_years, c.profile_completion_score,
        array_agg(s.name) as skills
 FROM profile.candidate c
-JOIN profile.candidate_skill cs ON cs.candidate_id = c.id AND cs.deleted_at IS NULL
+JOIN profile.candidate_skill cs ON cs.candidate_id = c.id
 JOIN master_data.skill s ON s.id = cs.skill_id
 WHERE c.deleted_at IS NULL
   AND c.is_actively_looking = true
