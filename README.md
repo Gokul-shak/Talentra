@@ -53,3 +53,15 @@ documentation/                  # Logical, physical, compliance & data dictionar
 - [Foreign Key Deletion Rules (332 FKs)](documentation/foreign_key_deletion_rules.md)
 - [Data Classification Policy](documentation/data_classification.md)
 - [Database Standards Compliance](documentation/database_standards_compliance.md)
+- [Diagram Conversion Guide](documentation/diagram_conversion_guide.md)
+
+## Generated PDF Diagrams
+
+Presentation-ready vector PDFs for all Mermaid ER diagrams are stored under `diagrams/pdf/`:
+
+- **Combined Compendium (Cover + TOC + All Diagrams):** [Talentra_Complete_Database_Diagrams.pdf](diagrams/pdf/Talentra_Complete_Database_Diagrams.pdf)
+- **System-Wide ERD:** [complete_erd.pdf](diagrams/pdf/complete_erd.pdf)
+- **Cross-Module Boundaries:** [cross_module_erd.pdf](diagrams/pdf/cross_module_erd.pdf)
+- **Module-Level ERDs:** `diagrams/pdf/modules/*.pdf` (`master_data.pdf`, `administration.pdf`, `organisation.pdf`, `profile.pdf`, `jobs_applications.pdf`, `gig_marketplace.pdf`, `licences.pdf`, `sourcing.pdf`, `subscriptions.pdf`, `notifications.pdf`, `analytics.pdf`)
+
+To regenerate all PDFs after editing `.mmd` files, run `.\scripts\convert_diagrams.ps1` (see [Diagram Conversion Guide](documentation/diagram_conversion_guide.md)).
