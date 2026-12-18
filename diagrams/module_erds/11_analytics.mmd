@@ -1,0 +1,111 @@
+%% Module 11: analytics Star Schema ER Diagram
+erDiagram
+    dim_date {
+        bigint id PK
+        integer date_key UK
+        date full_date UK
+        smallint day_of_week
+        varchar day_name
+        smallint week_of_year
+        smallint month_number
+        varchar month_name
+        smallint quarter_number
+        smallint year_number
+        boolean is_weekend
+    }
+    dim_organisation {
+        bigint id PK
+        bigint source_organisation_id UK
+        varchar legal_name
+        varchar organisation_type_code
+        varchar industry_name
+        varchar company_size_code
+        varchar verification_status_code
+        varchar country_name
+        varchar city_name
+        boolean is_current
+    }
+    dim_job_posting {
+        bigint id PK
+        bigint source_job_posting_id UK
+        bigint source_organisation_id
+        varchar job_title
+        varchar job_role_name
+        varchar industry_name
+        varchar employment_type_name
+        varchar primary_work_type_name
+        varchar publishing_status_code
+        boolean is_open_to_consultants
+        integer vacancy_count
+        numeric min_salary_amount
+        numeric max_salary_amount
+        char_3 salary_currency
+    }
+    dim_candidate {
+        bigint id PK
+        bigint source_candidate_id UK
+        varchar country_name
+        varchar city_name
+        integer total_experience_months
+        varchar highest_qualification_name
+        varchar availability_status_code
+        numeric profile_completion_score
+    }
+    dim_application_stage {
+        bigint id PK
+        varchar stage_code UK
+        varchar stage_name
+        smallint stage_order
+        boolean is_terminal
+        boolean is_positive_outcome
+    }
+    fact_job_demand {
+        bigint id PK
+        bigint date_id FK
+        bigint dim_organisation_id FK
+        bigint dim_job_posting_id FK
+        integer open_vacancies_count
+        integer applications_received_count
+        integer shortlisted_count
+        integer interviews_conducted_count
+        integer offers_issued_count
+        integer hires_count
+        numeric avg_time_to_hire_days
+    }
+    fact_application_pipeline {
+        bigint id PK
+        bigint source_application_id
+        bigint applied_date_id FK
+        bigint stage_date_id FK
+        bigint dim_organisation_id FK
+        bigint dim_job_posting_id FK
+        bigint dim_candidate_id FK
+        bigint dim_application_stage_id FK
+        numeric days_in_stage
+        numeric offered_salary_amount
+        char_3 salary_currency
+        boolean is_hired
+        boolean is_rejected
+    }
+    fact_revenue_transaction {
+        bigint id PK
+        bigint transaction_date_id FK
+        bigint dim_organisation_id FK
+        bigint source_payment_order_id UK
+        varchar transaction_type_code
+        numeric gross_amount
+        numeric tax_amount
+        numeric net_amount
+        char_3 currency_code
+    }
+
+    dim_date ||--o{ fact_job_demand : "date_id"
+    dim_organisation ||--o{ fact_job_demand : "organisation"
+    dim_job_posting ||--o{ fact_job_demand : "job_posting"
+    dim_date ||--o{ fact_application_pipeline : "applied_and_stage_dates"
+    dim_organisation ||--o{ fact_application_pipeline : "organisation"
+    dim_job_posting ||--o{ fact_application_pipeline : "job_posting"
+    dim_candidate ||--o{ fact_application_pipeline : "candidate"
+    dim_application_stage ||--o{ fact_application_pipeline : "stage"
+    dim_date ||--o{ fact_revenue_transaction : "transaction_date"
+    dim_organisation o|--o{ fact_revenue_transaction : "paying_organisation"

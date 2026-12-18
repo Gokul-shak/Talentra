@@ -1,0 +1,134 @@
+%% Module 6: gig_marketplace ER Diagram
+erDiagram
+    gig_worker_profile {
+        bigint id PK
+        bigint user_account_id FK
+        bigint candidate_id FK
+        varchar display_title
+        bigint base_city_id FK
+        numeric default_hourly_rate
+        char_3 currency_code
+        bigint availability_status_lookup_value_id FK
+        numeric average_rating
+        integer total_completed_gigs
+        boolean is_verified
+        boolean is_active
+        timestamptz deleted_at
+    }
+    gig_service_offering {
+        bigint id PK
+        bigint gig_worker_profile_id FK
+        bigint skill_id FK
+        varchar title
+        bigint rate_type_lookup_value_id FK
+        numeric charge_rate_amount
+        char_3 currency_code
+        boolean is_active
+        timestamptz deleted_at
+    }
+    gig_worker_availability {
+        bigint id PK
+        bigint gig_worker_profile_id FK
+        timestamptz available_from
+        timestamptz available_until
+        bigint availability_type_lookup_value_id FK
+    }
+    gig_request {
+        bigint id PK
+        bigint requester_user_account_id FK
+        bigint organisation_id FK
+        varchar title
+        bigint work_type_id FK
+        bigint city_id FK
+        timestamptz start_window_at
+        timestamptz end_window_at
+        bigint pricing_model_lookup_value_id FK
+        numeric budget_min_amount
+        numeric budget_max_amount
+        char_3 currency_code
+        bigint status_lookup_value_id FK
+        timestamptz deleted_at
+    }
+    gig_request_skill {
+        bigint id PK
+        bigint gig_request_id FK
+        bigint skill_id FK
+        boolean is_mandatory
+    }
+    gig_application {
+        bigint id PK
+        bigint gig_request_id FK
+        bigint gig_worker_profile_id FK
+        numeric proposed_rate_amount
+        char_3 currency_code
+        bigint status_lookup_value_id FK
+        timestamptz applied_at
+        timestamptz deleted_at
+    }
+    gig_assignment {
+        bigint id PK
+        bigint gig_request_id FK
+        bigint gig_application_id FK
+        bigint gig_worker_profile_id FK
+        numeric agreed_rate_amount
+        char_3 currency_code
+        bigint assignment_status_lookup_value_id FK
+        varchar external_fulfilment_provider
+        varchar external_fulfilment_ref
+        timestamptz external_handoff_at
+        timestamptz completed_at
+        timestamptz deleted_at
+    }
+    gig_earning_reference {
+        bigint id PK
+        bigint gig_assignment_id FK
+        bigint gig_worker_profile_id FK
+        varchar external_payout_ref UK
+        numeric gross_amount
+        numeric platform_fee_amount
+        numeric net_amount
+        char_3 currency_code
+        bigint settlement_status_lookup_value_id FK
+        timestamptz reconciled_at
+    }
+    gig_preference_list {
+        bigint id PK
+        bigint owner_user_account_id FK
+        bigint gig_worker_profile_id FK
+        bigint list_type_lookup_value_id FK
+        boolean is_active
+    }
+    gig_rating {
+        bigint id PK
+        bigint gig_assignment_id FK
+        bigint rater_user_account_id FK
+        bigint ratee_user_account_id FK
+        numeric score
+        timestamptz rated_at
+    }
+
+    administration__user_account {
+        bigint id PK
+    }
+    profile__candidate {
+        bigint id PK
+    }
+    master_data__skill {
+        bigint id PK
+    }
+
+    administration__user_account ||--|| gig_worker_profile : "acts_as_worker"
+    profile__candidate o|--o| gig_worker_profile : "optional_link"
+    gig_worker_profile ||--o{ gig_service_offering : "offers"
+    gig_worker_profile ||--o{ gig_worker_availability : "schedules"
+    gig_request ||--o{ gig_request_skill : "requires"
+    master_data__skill ||--o{ gig_request_skill : "tagged"
+    gig_request ||--o{ gig_application : "receives"
+    gig_worker_profile ||--o{ gig_application : "submits"
+    gig_request ||--o{ gig_assignment : "awards"
+    gig_application ||--o| gig_assignment : "converts_to"
+    gig_worker_profile ||--o{ gig_assignment : "fulfils"
+    gig_assignment ||--o{ gig_earning_reference : "settles"
+    gig_worker_profile ||--o{ gig_earning_reference : "earns"
+    gig_worker_profile ||--o{ gig_preference_list : "listed_in"
+    gig_assignment ||--o{ gig_rating : "rated_in"

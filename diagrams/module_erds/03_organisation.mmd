@@ -1,0 +1,88 @@
+%% Module 3: organisation ER Diagram
+erDiagram
+    organisation {
+        bigint id PK
+        bigint parent_organisation_id FK
+        varchar legal_name
+        varchar display_name
+        bigint organisation_type_lookup_value_id FK
+        bigint industry_id FK
+        bigint company_size_lookup_value_id FK
+        varchar website_url
+        smallint founded_year
+        bigint verification_status_lookup_value_id FK
+        bigint account_status_lookup_value_id FK
+        timestamptz verified_at
+        bigint verified_by_user_account_id FK
+        timestamptz deleted_at
+    }
+    organisation_location {
+        bigint id PK
+        bigint organisation_id FK
+        bigint location_type_lookup_value_id FK
+        varchar address_line_1
+        varchar address_line_2
+        bigint city_id FK
+        varchar postal_code
+        boolean is_primary
+        boolean is_active
+        timestamptz deleted_at
+    }
+    organisation_registration {
+        bigint id PK
+        bigint organisation_id FK
+        bigint identifier_type_lookup_value_id FK
+        bigint country_id FK
+        varchar identifier_token
+        varchar identifier_masked
+        bigint verification_status_lookup_value_id FK
+        date issued_date
+        date expiry_date
+        timestamptz verified_at
+        timestamptz deleted_at
+    }
+    organisation_member {
+        bigint id PK
+        bigint organisation_id FK
+        bigint user_account_id FK
+        bigint member_role_lookup_value_id FK
+        boolean is_primary_admin
+        boolean can_post_jobs
+        boolean can_manage_billing
+        timestamptz assigned_at
+        timestamptz unassigned_at
+        boolean is_active
+    }
+    organisation_verification_review {
+        bigint id PK
+        bigint organisation_id FK
+        bigint reviewer_user_account_id FK
+        bigint previous_status_lookup_value_id FK
+        bigint new_status_lookup_value_id FK
+        text review_notes
+        timestamptz reviewed_at
+    }
+
+    master_data__industry {
+        bigint id PK
+    }
+    master_data__city {
+        bigint id PK
+    }
+    master_data__country {
+        bigint id PK
+    }
+    administration__user_account {
+        bigint id PK
+    }
+
+    organisation o|--o{ organisation : "parent_organisation"
+    master_data__industry o|--o{ organisation : "operates_in"
+    organisation ||--o{ organisation_location : "has_office"
+    master_data__city ||--o{ organisation_location : "located_in"
+    organisation ||--o{ organisation_registration : "registered_with"
+    master_data__country ||--o{ organisation_registration : "issued_by"
+    organisation ||--o{ organisation_member : "employs_member"
+    administration__user_account ||--o{ organisation_member : "belongs_to"
+    organisation ||--o{ organisation_verification_review : "reviewed_in"
+    administration__user_account ||--o{ organisation_verification_review : "reviews"

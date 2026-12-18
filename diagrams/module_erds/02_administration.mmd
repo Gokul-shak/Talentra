@@ -1,0 +1,125 @@
+%% Module 2: administration ER Diagram
+erDiagram
+    user_account {
+        bigint id PK
+        varchar email UK
+        varchar phone_e164 UK
+        bigint primary_role_lookup_value_id FK
+        bigint preferred_language_id FK
+        bigint account_status_lookup_value_id FK
+        boolean is_email_verified
+        boolean is_phone_verified
+        boolean mfa_enabled
+        timestamptz last_login_at
+        timestamptz deleted_at
+    }
+    user_credential {
+        bigint id PK
+        bigint user_account_id FK
+        bigint credential_type_lookup_value_id FK
+        text password_hash
+        varchar external_idp_provider
+        varchar external_idp_subject_ref
+        integer failed_attempt_count
+        timestamptz locked_until
+        boolean is_active
+    }
+    role {
+        bigint id PK
+        varchar code UK
+        varchar name
+        boolean is_system
+        boolean is_active
+        timestamptz deleted_at
+    }
+    permission {
+        bigint id PK
+        varchar code UK
+        varchar module_code
+        varchar resource_name
+        varchar action_name
+        boolean is_active
+        timestamptz deleted_at
+    }
+    role_permission {
+        bigint id PK
+        bigint role_id FK
+        bigint permission_id FK
+        boolean is_active
+    }
+    user_role {
+        bigint id PK
+        bigint user_account_id FK
+        bigint role_id FK
+        timestamptz assigned_at
+        timestamptz expires_at
+        boolean is_active
+    }
+    consent_record {
+        bigint id PK
+        bigint user_account_id FK
+        bigint consent_type_lookup_value_id FK
+        varchar policy_version
+        boolean is_granted
+        timestamptz granted_at
+        timestamptz withdrawn_at
+        bigint source_channel_lookup_value_id FK
+    }
+    audit_log {
+        bigint id PK
+        bigint actor_user_account_id FK
+        bigint action_lookup_value_id FK
+        varchar target_schema_name
+        varchar target_table_name
+        bigint target_record_id
+        jsonb before_snapshot
+        jsonb after_snapshot
+        uuid correlation_id
+        timestamptz occurred_at
+    }
+    user_block {
+        bigint id PK
+        bigint blocker_user_account_id FK
+        bigint blocked_user_account_id FK
+        bigint blocked_organisation_id FK
+        bigint block_scope_lookup_value_id FK
+        boolean is_active
+        timestamptz expires_at
+        timestamptz deleted_at
+    }
+    system_error_log {
+        bigint id PK
+        bigint user_account_id FK
+        bigint severity_lookup_value_id FK
+        varchar module_code
+        varchar error_code
+        text error_message
+        uuid correlation_id
+        timestamptz occurred_at
+        timestamptz resolved_at
+        bigint resolved_by_user_account_id FK
+    }
+
+    master_data__language {
+        bigint id PK
+    }
+    master_data__lookup_value {
+        bigint id PK
+    }
+    organisation__organisation {
+        bigint id PK
+    }
+
+    master_data__language o|--o{ user_account : "preferred_language"
+    master_data__lookup_value ||--o{ user_account : "status_and_type"
+    user_account ||--o{ user_credential : "authenticates_with"
+    user_account ||--o{ user_role : "assigned"
+    role ||--o{ user_role : "granted_to"
+    role ||--o{ role_permission : "grants"
+    permission ||--o{ role_permission : "included_in"
+    user_account ||--o{ consent_record : "records"
+    user_account o|--o{ audit_log : "triggers"
+    user_account ||--o{ user_block : "creates_block"
+    user_account o|--o{ user_block : "is_blocked_user"
+    organisation__organisation o|--o{ user_block : "is_blocked_org"
+    user_account o|--o{ system_error_log : "encounters_or_resolves"

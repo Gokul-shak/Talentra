@@ -1,0 +1,92 @@
+%% Module 7: licences ER Diagram
+erDiagram
+    subscription_licence {
+        bigint id PK
+        bigint organisation_id FK
+        bigint subscription_id FK
+        varchar licence_key_code UK
+        integer max_users
+        integer max_devices_per_user
+        integer max_active_sessions_per_user
+        bigint licence_status_lookup_value_id FK
+        timestamptz valid_from
+        timestamptz valid_until
+        timestamptz deleted_at
+    }
+    licence_seat {
+        bigint id PK
+        bigint subscription_licence_id FK
+        bigint user_account_id FK
+        bigint seat_status_lookup_value_id FK
+        timestamptz allocated_at
+        bigint allocated_by_user_account_id FK
+        timestamptz revoked_at
+        bigint revoked_by_user_account_id FK
+    }
+    user_device {
+        bigint id PK
+        bigint user_account_id FK
+        bigint subscription_licence_id FK
+        varchar device_fingerprint_hash
+        varchar device_name
+        bigint device_type_lookup_value_id FK
+        boolean is_trusted
+        boolean is_active
+        timestamptz registered_at
+        timestamptz revoked_at
+    }
+    user_session {
+        bigint id PK
+        bigint user_account_id FK
+        bigint subscription_licence_id FK
+        bigint licence_seat_id FK
+        bigint user_device_id FK
+        varchar session_token_hash UK
+        timestamptz issued_at
+        timestamptz expires_at
+        boolean is_active
+        timestamptz revoked_at
+        bigint revoked_by_user_account_id FK
+        bigint revocation_reason_lookup_value_id FK
+    }
+    login_history {
+        bigint id PK
+        bigint user_account_id FK
+        varchar attempted_email
+        bigint user_device_id FK
+        bigint user_session_id FK
+        bigint attempt_result_lookup_value_id FK
+        timestamptz attempted_at
+    }
+    session_revocation_event {
+        bigint id PK
+        bigint user_session_id FK
+        bigint revoked_by_user_account_id FK
+        bigint revocation_reason_lookup_value_id FK
+        timestamptz revoked_at
+    }
+
+    organisation__organisation {
+        bigint id PK
+    }
+    subscriptions__subscription {
+        bigint id PK
+    }
+    administration__user_account {
+        bigint id PK
+    }
+
+    organisation__organisation ||--o{ subscription_licence : "owns"
+    subscriptions__subscription ||--o{ subscription_licence : "provisions"
+    subscription_licence ||--o{ licence_seat : "allocates"
+    administration__user_account ||--o{ licence_seat : "occupies"
+    administration__user_account ||--o{ user_device : "registers"
+    subscription_licence o|--o{ user_device : "caps"
+    administration__user_account ||--o{ user_session : "opens"
+    subscription_licence o|--o{ user_session : "governs"
+    licence_seat o|--o{ user_session : "authorizes"
+    user_device o|--o{ user_session : "hosts"
+    administration__user_account o|--o{ login_history : "attempts"
+    user_device o|--o{ login_history : "from_device"
+    user_session o|--o{ login_history : "established"
+    user_session ||--o{ session_revocation_event : "revoked_by"

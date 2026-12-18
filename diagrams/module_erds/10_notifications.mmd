@@ -1,0 +1,118 @@
+%% Module 10: notifications ER Diagram
+erDiagram
+    user_notification_preference {
+        bigint id PK
+        bigint user_account_id FK
+        bigint notification_type_lookup_value_id FK
+        bigint channel_lookup_value_id FK
+        boolean is_enabled
+        bigint digest_frequency_lookup_value_id FK
+    }
+    job_alert_preference {
+        bigint id PK
+        bigint candidate_id FK
+        varchar alert_name
+        bigint job_role_id FK
+        bigint city_id FK
+        bigint work_type_id FK
+        bigint employment_type_id FK
+        numeric min_salary_amount
+        char_3 salary_currency
+        bigint frequency_lookup_value_id FK
+        boolean is_active
+        timestamptz deleted_at
+    }
+    user_privacy_setting {
+        bigint id PK
+        bigint user_account_id FK
+        bigint preferred_ui_language_id FK
+        boolean show_profile_to_recruiters
+        boolean show_salary_expectation
+        boolean allow_consultant_outreach
+        boolean allow_gig_invitations
+        boolean searchable_by_name
+    }
+    notification_delivery {
+        bigint id PK
+        bigint recipient_user_account_id FK
+        bigint notification_type_lookup_value_id FK
+        bigint channel_lookup_value_id FK
+        varchar title
+        bigint delivery_status_lookup_value_id FK
+        varchar external_provider_msg_ref
+        timestamptz sent_at
+        timestamptz read_at
+    }
+    community_post {
+        bigint id PK
+        bigint author_user_account_id FK
+        bigint parent_post_id FK
+        bigint post_type_lookup_value_id FK
+        varchar title
+        bigint industry_id FK
+        boolean is_pinned
+        bigint moderation_status_lookup_value_id FK
+        timestamptz deleted_at
+    }
+    community_reaction {
+        bigint id PK
+        bigint community_post_id FK
+        bigint user_account_id FK
+        bigint reaction_type_lookup_value_id FK
+        timestamptz reacted_at
+    }
+    support_ticket {
+        bigint id PK
+        bigint reporter_user_account_id FK
+        bigint organisation_id FK
+        bigint assigned_admin_user_account_id FK
+        bigint category_lookup_value_id FK
+        bigint priority_lookup_value_id FK
+        bigint status_lookup_value_id FK
+        varchar subject
+        timestamptz resolved_at
+        timestamptz deleted_at
+    }
+    faq_entry {
+        bigint id PK
+        bigint category_lookup_value_id FK
+        bigint language_id FK
+        text question
+        text answer
+        integer sort_order
+        boolean is_published
+        timestamptz deleted_at
+    }
+    referral_event {
+        bigint id PK
+        bigint candidate_referral_id FK
+        bigint event_type_lookup_value_id FK
+        jsonb event_metadata
+        timestamptz occurred_at
+    }
+
+    administration__user_account {
+        bigint id PK
+    }
+    profile__candidate {
+        bigint id PK
+    }
+    profile__candidate_referral {
+        bigint id PK
+    }
+    master_data__language {
+        bigint id PK
+    }
+
+    administration__user_account ||--o{ user_notification_preference : "configures"
+    profile__candidate ||--o{ job_alert_preference : "subscribes"
+    administration__user_account ||--|| user_privacy_setting : "controls"
+    master_data__language o|--o{ user_privacy_setting : "prefers"
+    administration__user_account ||--o{ notification_delivery : "receives"
+    administration__user_account ||--o{ community_post : "authors"
+    community_post o|--o{ community_post : "replies_to"
+    community_post ||--o{ community_reaction : "receives"
+    administration__user_account ||--o{ community_reaction : "reacts"
+    administration__user_account ||--o{ support_ticket : "files"
+    master_data__language ||--o{ faq_entry : "localized_in"
+    profile__candidate_referral ||--o{ referral_event : "emits"

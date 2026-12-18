@@ -1,0 +1,88 @@
+%% Module 8: sourcing ER Diagram
+erDiagram
+    sourcing_request {
+        bigint id PK
+        bigint organisation_id FK
+        bigint job_posting_id FK
+        bigint requested_by_user_account_id FK
+        bigint consultant_user_account_id FK
+        bigint consultant_organisation_id FK
+        bigint request_status_lookup_value_id FK
+        integer target_submission_count
+        timestamptz expires_at
+        timestamptz responded_at
+        timestamptz deleted_at
+    }
+    consultant_openness {
+        bigint id PK
+        bigint consultant_user_account_id FK
+        bigint consultant_organisation_id FK
+        boolean is_open_to_requests
+        jsonb preferred_industries_json
+        integer max_active_mandates
+        timestamptz updated_status_at
+    }
+    sourcing_request_response {
+        bigint id PK
+        bigint sourcing_request_id FK
+        bigint consultant_user_account_id FK
+        bigint response_status_lookup_value_id FK
+        timestamptz responded_at
+    }
+    outreach_batch {
+        bigint id PK
+        bigint organisation_id FK
+        bigint job_posting_id FK
+        bigint sourcing_request_id FK
+        bigint created_by_user_account_id FK
+        varchar batch_name
+        bigint channel_lookup_value_id FK
+        integer total_recipient_count
+        bigint batch_status_lookup_value_id FK
+        timestamptz deleted_at
+    }
+    outreach_recipient {
+        bigint id PK
+        bigint outreach_batch_id FK
+        bigint candidate_id FK
+        bigint recipient_user_account_id FK
+        bigint delivery_status_lookup_value_id FK
+        timestamptz sent_at
+        timestamptz opened_at
+        timestamptz responded_at
+    }
+    sourcing_shortlist {
+        bigint id PK
+        bigint sourcing_request_id FK
+        bigint job_posting_id FK
+        bigint candidate_id FK
+        bigint submitted_by_user_account_id FK
+        bigint shortlist_status_lookup_value_id FK
+        timestamptz submitted_at
+        timestamptz deleted_at
+    }
+
+    organisation__organisation {
+        bigint id PK
+    }
+    jobs_applications__job_posting {
+        bigint id PK
+    }
+    administration__user_account {
+        bigint id PK
+    }
+    profile__candidate {
+        bigint id PK
+    }
+
+    organisation__organisation ||--o{ sourcing_request : "issues"
+    jobs_applications__job_posting ||--o{ sourcing_request : "mandates_when_open"
+    administration__user_account ||--o| consultant_openness : "declares"
+    sourcing_request ||--o{ sourcing_request_response : "tracks"
+    administration__user_account ||--o{ sourcing_request_response : "responds"
+    sourcing_request o|--o{ outreach_batch : "drives"
+    outreach_batch ||--o{ outreach_recipient : "targets"
+    profile__candidate ||--o{ outreach_recipient : "contacted_in"
+    sourcing_request ||--o{ sourcing_shortlist : "collects"
+    jobs_applications__job_posting ||--o{ sourcing_shortlist : "receives"
+    profile__candidate ||--o{ sourcing_shortlist : "shortlisted_in"

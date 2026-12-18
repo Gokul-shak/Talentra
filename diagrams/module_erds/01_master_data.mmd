@@ -1,0 +1,157 @@
+%% Module 1: master_data ER Diagram
+erDiagram
+    country {
+        bigint id PK
+        char_2 iso_alpha2 UK
+        char_3 iso_alpha3 UK
+        varchar name
+        char_3 default_currency_code
+        boolean is_active
+        timestamptz deleted_at
+    }
+    state {
+        bigint id PK
+        bigint country_id FK
+        varchar state_code
+        varchar name
+        boolean is_active
+        timestamptz deleted_at
+    }
+    city {
+        bigint id PK
+        bigint state_id FK
+        varchar name
+        numeric latitude
+        numeric longitude
+        varchar timezone_name
+        boolean is_active
+        timestamptz deleted_at
+    }
+    skill_category {
+        bigint id PK
+        bigint parent_skill_category_id FK
+        varchar code UK
+        varchar name
+        integer sort_order
+        boolean is_active
+        timestamptz deleted_at
+    }
+    skill {
+        bigint id PK
+        bigint skill_category_id FK
+        varchar code UK
+        varchar name UK
+        boolean is_verified
+        boolean is_active
+        timestamptz deleted_at
+    }
+    qualification {
+        bigint id PK
+        bigint level_lookup_value_id FK
+        varchar code UK
+        varchar name
+        boolean is_active
+        timestamptz deleted_at
+    }
+    industry {
+        bigint id PK
+        bigint parent_industry_id FK
+        varchar code UK
+        varchar name
+        boolean is_active
+        timestamptz deleted_at
+    }
+    job_role {
+        bigint id PK
+        varchar code UK
+        varchar name
+        boolean is_active
+        timestamptz deleted_at
+    }
+    job_role_industry {
+        bigint id PK
+        bigint job_role_id FK
+        bigint industry_id FK
+        boolean is_primary
+        boolean is_active
+    }
+    employment_type {
+        bigint id PK
+        varchar code UK
+        varchar name
+        integer sort_order
+        boolean is_active
+        timestamptz deleted_at
+    }
+    work_type {
+        bigint id PK
+        varchar code UK
+        varchar name
+        integer sort_order
+        boolean is_active
+        timestamptz deleted_at
+    }
+    language {
+        bigint id PK
+        varchar iso_code UK
+        varchar name
+        varchar native_name
+        boolean is_rtl
+        boolean is_default
+        boolean is_active
+        timestamptz deleted_at
+    }
+    lookup_type {
+        bigint id PK
+        varchar code UK
+        varchar name
+        boolean is_system
+        boolean is_active
+        timestamptz deleted_at
+    }
+    lookup_value {
+        bigint id PK
+        bigint lookup_type_id FK
+        varchar code
+        varchar display_name
+        integer sort_order
+        boolean is_default
+        boolean is_active
+        timestamptz deleted_at
+    }
+    lookup_value_translation {
+        bigint id PK
+        bigint lookup_value_id FK
+        bigint language_id FK
+        varchar translated_name
+        text translated_description
+        boolean is_active
+    }
+    ui_translation_key {
+        bigint id PK
+        varchar translation_key UK
+        varchar module_code
+        text default_text
+        boolean is_active
+    }
+    ui_translation {
+        bigint id PK
+        bigint ui_translation_key_id FK
+        bigint language_id FK
+        text translated_text
+        boolean is_active
+    }
+
+    country ||--o{ state : "contains"
+    state ||--o{ city : "contains"
+    skill_category o|--o{ skill_category : "parent_of"
+    skill_category o|--o{ skill : "categorizes"
+    industry o|--o{ industry : "parent_of"
+    job_role ||--o{ job_role_industry : "mapped_via"
+    industry ||--o{ job_role_industry : "mapped_via"
+    lookup_type ||--o{ lookup_value : "defines"
+    lookup_value o|--o{ qualification : "level"
+    lookup_value ||--o{ lookup_value_translation : "translated_in"
+    language ||--o{ lookup_value_translation : "translates"
+    ui_translation_key ||--o{ ui_translation : "localized_in"
+    language ||--o{ ui_translation : "translates"

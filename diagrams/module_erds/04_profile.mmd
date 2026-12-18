@@ -1,0 +1,224 @@
+%% Module 4: profile ER Diagram
+erDiagram
+    candidate {
+        bigint id PK
+        bigint user_account_id FK
+        varchar first_name
+        varchar last_name
+        date date_of_birth
+        bigint current_city_id FK
+        bigint preferred_work_type_id FK
+        integer total_experience_months
+        numeric expected_salary_amount
+        char_3 expected_salary_currency
+        numeric profile_completion_score
+        timestamptz last_active_at
+        timestamptz deletion_requested_at
+        timestamptz scheduled_purge_at
+        timestamptz deleted_at
+    }
+    candidate_contact {
+        bigint id PK
+        bigint candidate_id FK
+        bigint contact_type_lookup_value_id FK
+        varchar contact_value
+        boolean is_primary
+        boolean is_verified
+        timestamptz deleted_at
+    }
+    candidate_education {
+        bigint id PK
+        bigint candidate_id FK
+        bigint qualification_id FK
+        varchar institution_name
+        bigint organisation_id FK
+        date start_date
+        date end_date
+        boolean is_current
+        timestamptz deleted_at
+    }
+    candidate_experience {
+        bigint id PK
+        bigint candidate_id FK
+        bigint organisation_id FK
+        varchar company_name
+        bigint job_role_id FK
+        bigint employment_type_id FK
+        bigint work_type_id FK
+        bigint city_id FK
+        date start_date
+        date end_date
+        boolean is_current
+        timestamptz deleted_at
+    }
+    candidate_skill {
+        bigint id PK
+        bigint candidate_id FK
+        bigint skill_id FK
+        bigint proficiency_lookup_value_id FK
+        numeric years_of_experience
+        boolean is_primary
+    }
+    candidate_language {
+        bigint id PK
+        bigint candidate_id FK
+        bigint language_id FK
+        bigint proficiency_lookup_value_id FK
+        boolean can_read
+        boolean can_write
+        boolean can_speak
+    }
+    candidate_qualification {
+        bigint id PK
+        bigint candidate_id FK
+        bigint qualification_id FK
+        varchar issuing_authority
+        date obtained_date
+        date expiry_date
+        boolean is_verified
+    }
+    resume_template {
+        bigint id PK
+        varchar code UK
+        varchar name
+        boolean is_premium
+        boolean is_active
+        timestamptz deleted_at
+    }
+    candidate_resume {
+        bigint id PK
+        bigint candidate_id FK
+        bigint resume_template_id FK
+        integer version_number
+        varchar title
+        varchar file_storage_key
+        boolean is_default
+        boolean is_active
+        timestamptz deleted_at
+    }
+    candidate_project {
+        bigint id PK
+        bigint candidate_id FK
+        varchar title
+        date start_date
+        date end_date
+        boolean is_ongoing
+        timestamptz deleted_at
+    }
+    assessment {
+        bigint id PK
+        varchar code UK
+        varchar title
+        bigint skill_id FK
+        numeric max_score
+        numeric passing_score
+        boolean is_active
+        timestamptz deleted_at
+    }
+    candidate_assessment {
+        bigint id PK
+        bigint candidate_id FK
+        bigint assessment_id FK
+        numeric score_obtained
+        numeric percentile
+        bigint attempt_status_lookup_value_id FK
+        timestamptz attempted_at
+    }
+    candidate_course_enrolment {
+        bigint id PK
+        bigint candidate_id FK
+        varchar course_title
+        bigint skill_id FK
+        bigint enrolment_status_lookup_value_id FK
+        numeric progress_percent
+        timestamptz deleted_at
+    }
+    profile_completion_snapshot {
+        bigint id PK
+        bigint candidate_id FK
+        numeric overall_score
+        jsonb section_scores
+        jsonb missing_sections
+        timestamptz calculated_at
+    }
+    profile_view_history {
+        bigint id PK
+        bigint candidate_id FK
+        bigint viewer_user_account_id FK
+        bigint viewer_organisation_id FK
+        bigint view_source_lookup_value_id FK
+        timestamptz viewed_at
+    }
+    candidate_activity_history {
+        bigint id PK
+        bigint candidate_id FK
+        bigint activity_type_lookup_value_id FK
+        varchar entity_type
+        bigint entity_id
+        timestamptz occurred_at
+    }
+    candidate_bookmark {
+        bigint id PK
+        bigint candidate_id FK
+        varchar target_entity_type
+        bigint target_entity_id
+        timestamptz deleted_at
+    }
+    profile_shortlist {
+        bigint id PK
+        bigint organisation_id FK
+        bigint candidate_id FK
+        varchar shortlist_name
+        bigint created_by_user_account_id FK
+        timestamptz deleted_at
+    }
+    candidate_referral {
+        bigint id PK
+        bigint referrer_user_account_id FK
+        bigint referred_candidate_id FK
+        varchar referred_email
+        varchar referral_code UK
+        bigint referral_status_lookup_value_id FK
+        timestamptz referred_at
+    }
+
+    administration__user_account {
+        bigint id PK
+    }
+    master_data__skill {
+        bigint id PK
+    }
+    master_data__language {
+        bigint id PK
+    }
+    master_data__qualification {
+        bigint id PK
+    }
+    organisation__organisation {
+        bigint id PK
+    }
+
+    administration__user_account ||--|| candidate : "owns_profile"
+    candidate ||--o{ candidate_contact : "has"
+    candidate ||--o{ candidate_education : "studied"
+    candidate ||--o{ candidate_experience : "worked"
+    candidate ||--o{ candidate_skill : "possesses"
+    master_data__skill ||--o{ candidate_skill : "tagged_in"
+    candidate ||--o{ candidate_language : "speaks"
+    master_data__language ||--o{ candidate_language : "known_by"
+    candidate ||--o{ candidate_qualification : "holds"
+    master_data__qualification ||--o{ candidate_qualification : "awarded_to"
+    candidate ||--o{ candidate_resume : "uploads"
+    resume_template o|--o{ candidate_resume : "formats"
+    candidate ||--o{ candidate_project : "builds"
+    candidate ||--o{ candidate_assessment : "attempts"
+    assessment ||--o{ candidate_assessment : "taken_in"
+    candidate ||--o{ candidate_course_enrolment : "enrols"
+    candidate ||--o{ profile_completion_snapshot : "scored_in"
+    candidate ||--o{ profile_view_history : "viewed_in"
+    candidate ||--o{ candidate_activity_history : "logs"
+    candidate ||--o{ candidate_bookmark : "saves"
+    candidate ||--o{ profile_shortlist : "shortlisted_in"
+    organisation__organisation ||--o{ profile_shortlist : "curates"
+    administration__user_account ||--o{ candidate_referral : "refers"
+    candidate o|--o{ candidate_referral : "converted_from"

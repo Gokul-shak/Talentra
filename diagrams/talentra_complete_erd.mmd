@@ -1,0 +1,789 @@
+%% Talentra — Complete System ER Diagram (All 11 Modules, 118 Entities)
+%% Entity naming convention: <schema>__<table> to preserve schema separation and ensure valid Mermaid parsing.
+erDiagram
+
+    %% =========================================================================
+    %% MODULE 1: master_data (17 entities)
+    %% =========================================================================
+    master_data__country {
+        bigint id PK
+        char_2 iso_alpha2 UK
+        char_3 iso_alpha3 UK
+    }
+    master_data__state {
+        bigint id PK
+        bigint country_id FK
+        varchar name
+    }
+    master_data__city {
+        bigint id PK
+        bigint state_id FK
+        varchar name
+    }
+    master_data__skill_category {
+        bigint id PK
+        bigint parent_skill_category_id FK
+        varchar code UK
+    }
+    master_data__skill {
+        bigint id PK
+        bigint skill_category_id FK
+        varchar code UK
+    }
+    master_data__qualification {
+        bigint id PK
+        bigint level_lookup_value_id FK
+        varchar code UK
+    }
+    master_data__industry {
+        bigint id PK
+        bigint parent_industry_id FK
+        varchar code UK
+    }
+    master_data__job_role {
+        bigint id PK
+        varchar code UK
+    }
+    master_data__job_role_industry {
+        bigint id PK
+        bigint job_role_id FK
+        bigint industry_id FK
+    }
+    master_data__employment_type {
+        bigint id PK
+        varchar code UK
+    }
+    master_data__work_type {
+        bigint id PK
+        varchar code UK
+    }
+    master_data__language {
+        bigint id PK
+        varchar iso_code UK
+    }
+    master_data__lookup_type {
+        bigint id PK
+        varchar code UK
+    }
+    master_data__lookup_value {
+        bigint id PK
+        bigint lookup_type_id FK
+        varchar code
+    }
+    master_data__lookup_value_translation {
+        bigint id PK
+        bigint lookup_value_id FK
+        bigint language_id FK
+    }
+    master_data__ui_translation_key {
+        bigint id PK
+        varchar translation_key UK
+    }
+    master_data__ui_translation {
+        bigint id PK
+        bigint ui_translation_key_id FK
+        bigint language_id FK
+    }
+
+    master_data__country ||--o{ master_data__state : "has"
+    master_data__state ||--o{ master_data__city : "has"
+    master_data__skill_category o|--o{ master_data__skill_category : "parent"
+    master_data__skill_category o|--o{ master_data__skill : "groups"
+    master_data__industry o|--o{ master_data__industry : "parent"
+    master_data__job_role ||--o{ master_data__job_role_industry : "has"
+    master_data__industry ||--o{ master_data__job_role_industry : "has"
+    master_data__lookup_type ||--o{ master_data__lookup_value : "defines"
+    master_data__lookup_value o|--o{ master_data__qualification : "level"
+    master_data__lookup_value ||--o{ master_data__lookup_value_translation : "translated"
+    master_data__language ||--o{ master_data__lookup_value_translation : "in"
+    master_data__ui_translation_key ||--o{ master_data__ui_translation : "localized"
+    master_data__language ||--o{ master_data__ui_translation : "in"
+
+    %% =========================================================================
+    %% MODULE 2: administration (10 entities)
+    %% =========================================================================
+    administration__user_account {
+        bigint id PK
+        varchar email UK
+        bigint preferred_language_id FK
+        bigint account_status_lookup_value_id FK
+    }
+    administration__user_credential {
+        bigint id PK
+        bigint user_account_id FK
+        bigint credential_type_lookup_value_id FK
+    }
+    administration__role {
+        bigint id PK
+        varchar code UK
+    }
+    administration__permission {
+        bigint id PK
+        varchar code UK
+    }
+    administration__role_permission {
+        bigint id PK
+        bigint role_id FK
+        bigint permission_id FK
+    }
+    administration__user_role {
+        bigint id PK
+        bigint user_account_id FK
+        bigint role_id FK
+    }
+    administration__consent_record {
+        bigint id PK
+        bigint user_account_id FK
+        bigint consent_type_lookup_value_id FK
+    }
+    administration__audit_log {
+        bigint id PK
+        bigint actor_user_account_id FK
+        bigint action_lookup_value_id FK
+    }
+    administration__user_block {
+        bigint id PK
+        bigint blocker_user_account_id FK
+        bigint blocked_user_account_id FK
+        bigint blocked_organisation_id FK
+    }
+    administration__system_error_log {
+        bigint id PK
+        bigint user_account_id FK
+        bigint severity_lookup_value_id FK
+    }
+
+    master_data__language o|--o{ administration__user_account : "preferred"
+    administration__user_account ||--o{ administration__user_credential : "has"
+    administration__user_account ||--o{ administration__user_role : "assigned"
+    administration__role ||--o{ administration__user_role : "granted"
+    administration__role ||--o{ administration__role_permission : "has"
+    administration__permission ||--o{ administration__role_permission : "in"
+    administration__user_account ||--o{ administration__consent_record : "consents"
+    administration__user_account o|--o{ administration__audit_log : "audited"
+    administration__user_account ||--o{ administration__user_block : "blocks"
+    administration__user_account o|--o{ administration__user_block : "blocked"
+    administration__user_account o|--o{ administration__system_error_log : "logs"
+
+    %% =========================================================================
+    %% MODULE 3: organisation (5 entities)
+    %% =========================================================================
+    organisation__organisation {
+        bigint id PK
+        bigint parent_organisation_id FK
+        bigint industry_id FK
+        varchar legal_name
+    }
+    organisation__organisation_location {
+        bigint id PK
+        bigint organisation_id FK
+        bigint city_id FK
+    }
+    organisation__organisation_registration {
+        bigint id PK
+        bigint organisation_id FK
+        bigint country_id FK
+        varchar identifier_token
+    }
+    organisation__organisation_member {
+        bigint id PK
+        bigint organisation_id FK
+        bigint user_account_id FK
+    }
+    organisation__organisation_verification_review {
+        bigint id PK
+        bigint organisation_id FK
+        bigint reviewer_user_account_id FK
+    }
+
+    organisation__organisation o|--o{ organisation__organisation : "parent"
+    master_data__industry o|--o{ organisation__organisation : "sector"
+    organisation__organisation ||--o{ organisation__organisation_location : "offices"
+    master_data__city ||--o{ organisation__organisation_location : "in"
+    organisation__organisation ||--o{ organisation__organisation_registration : "tax_ids"
+    master_data__country ||--o{ organisation__organisation_registration : "country"
+    organisation__organisation ||--o{ organisation__organisation_member : "members"
+    administration__user_account ||--o{ organisation__organisation_member : "user"
+    organisation__organisation ||--o{ organisation__organisation_verification_review : "reviews"
+    organisation__organisation o|--o{ administration__user_block : "blocked_org"
+
+    %% =========================================================================
+    %% MODULE 4: profile (19 entities)
+    %% =========================================================================
+    profile__candidate {
+        bigint id PK
+        bigint user_account_id FK
+        bigint current_city_id FK
+        bigint preferred_work_type_id FK
+    }
+    profile__candidate_contact {
+        bigint id PK
+        bigint candidate_id FK
+    }
+    profile__candidate_education {
+        bigint id PK
+        bigint candidate_id FK
+        bigint qualification_id FK
+        bigint organisation_id FK
+    }
+    profile__candidate_experience {
+        bigint id PK
+        bigint candidate_id FK
+        bigint organisation_id FK
+        bigint job_role_id FK
+        bigint employment_type_id FK
+        bigint work_type_id FK
+    }
+    profile__candidate_skill {
+        bigint id PK
+        bigint candidate_id FK
+        bigint skill_id FK
+    }
+    profile__candidate_language {
+        bigint id PK
+        bigint candidate_id FK
+        bigint language_id FK
+    }
+    profile__candidate_qualification {
+        bigint id PK
+        bigint candidate_id FK
+        bigint qualification_id FK
+    }
+    profile__resume_template {
+        bigint id PK
+        varchar code UK
+    }
+    profile__candidate_resume {
+        bigint id PK
+        bigint candidate_id FK
+        bigint resume_template_id FK
+    }
+    profile__candidate_project {
+        bigint id PK
+        bigint candidate_id FK
+    }
+    profile__assessment {
+        bigint id PK
+        bigint skill_id FK
+        varchar code UK
+    }
+    profile__candidate_assessment {
+        bigint id PK
+        bigint candidate_id FK
+        bigint assessment_id FK
+    }
+    profile__candidate_course_enrolment {
+        bigint id PK
+        bigint candidate_id FK
+        bigint skill_id FK
+    }
+    profile__profile_completion_snapshot {
+        bigint id PK
+        bigint candidate_id FK
+    }
+    profile__profile_view_history {
+        bigint id PK
+        bigint candidate_id FK
+        bigint viewer_user_account_id FK
+        bigint viewer_organisation_id FK
+    }
+    profile__candidate_activity_history {
+        bigint id PK
+        bigint candidate_id FK
+    }
+    profile__candidate_bookmark {
+        bigint id PK
+        bigint candidate_id FK
+    }
+    profile__profile_shortlist {
+        bigint id PK
+        bigint organisation_id FK
+        bigint candidate_id FK
+    }
+    profile__candidate_referral {
+        bigint id PK
+        bigint referrer_user_account_id FK
+        bigint referred_candidate_id FK
+        varchar referral_code UK
+    }
+
+    administration__user_account ||--|| profile__candidate : "has_profile"
+    profile__candidate ||--o{ profile__candidate_contact : "contacts"
+    profile__candidate ||--o{ profile__candidate_education : "education"
+    profile__candidate ||--o{ profile__candidate_experience : "experience"
+    profile__candidate ||--o{ profile__candidate_skill : "skills"
+    master_data__skill ||--o{ profile__candidate_skill : "master"
+    profile__candidate ||--o{ profile__candidate_language : "languages"
+    master_data__language ||--o{ profile__candidate_language : "master"
+    profile__candidate ||--o{ profile__candidate_qualification : "qualifications"
+    master_data__qualification ||--o{ profile__candidate_qualification : "master"
+    profile__candidate ||--o{ profile__candidate_resume : "resumes"
+    profile__resume_template o|--o{ profile__candidate_resume : "template"
+    profile__candidate ||--o{ profile__candidate_project : "projects"
+    profile__candidate ||--o{ profile__candidate_assessment : "attempts"
+    profile__assessment ||--o{ profile__candidate_assessment : "assessment"
+    profile__candidate ||--o{ profile__candidate_course_enrolment : "courses"
+    profile__candidate ||--o{ profile__profile_completion_snapshot : "scores"
+    profile__candidate ||--o{ profile__profile_view_history : "views"
+    profile__candidate ||--o{ profile__candidate_activity_history : "activity"
+    profile__candidate ||--o{ profile__candidate_bookmark : "bookmarks"
+    profile__candidate ||--o{ profile__profile_shortlist : "shortlisted"
+    organisation__organisation ||--o{ profile__profile_shortlist : "pool"
+    administration__user_account ||--o{ profile__candidate_referral : "refers"
+    profile__candidate o|--o{ profile__candidate_referral : "referred"
+
+    %% =========================================================================
+    %% MODULE 5: jobs_applications (17 entities)
+    %% =========================================================================
+    jobs_applications__job_posting {
+        bigint id PK
+        bigint organisation_id FK
+        bigint job_role_id FK
+        bigint industry_id FK
+        bigint employment_type_id FK
+    }
+    jobs_applications__job_work_type {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint work_type_id FK
+    }
+    jobs_applications__job_location {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint city_id FK
+    }
+    jobs_applications__job_required_skill {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint skill_id FK
+    }
+    jobs_applications__job_required_qualification {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint qualification_id FK
+    }
+    jobs_applications__job_recruiter_assignment {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint organisation_id FK
+        bigint organisation_member_id FK
+    }
+    jobs_applications__questionnaire {
+        bigint id PK
+        bigint organisation_id FK
+        bigint job_posting_id FK
+    }
+    jobs_applications__questionnaire_question {
+        bigint id PK
+        bigint questionnaire_id FK
+    }
+    jobs_applications__application {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint candidate_id FK
+        bigint sourcing_request_id FK
+    }
+    jobs_applications__application_answer {
+        bigint id PK
+        bigint application_id FK
+        bigint questionnaire_question_id FK
+    }
+    jobs_applications__application_status_history {
+        bigint id PK
+        bigint application_id FK
+    }
+    jobs_applications__application_shortlist {
+        bigint id PK
+        bigint application_id FK
+        bigint job_posting_id FK
+    }
+    jobs_applications__interview {
+        bigint id PK
+        bigint application_id FK
+    }
+    jobs_applications__interview_panelist {
+        bigint id PK
+        bigint interview_id FK
+        bigint user_account_id FK
+    }
+    jobs_applications__job_offer {
+        bigint id PK
+        bigint application_id FK
+    }
+    jobs_applications__application_outcome {
+        bigint id PK
+        bigint application_id FK
+    }
+    jobs_applications__job_search_history {
+        bigint id PK
+        bigint user_account_id FK
+        bigint candidate_id FK
+    }
+
+    organisation__organisation ||--o{ jobs_applications__job_posting : "posts"
+    master_data__job_role ||--o{ jobs_applications__job_posting : "role"
+    master_data__industry ||--o{ jobs_applications__job_posting : "industry"
+    master_data__employment_type ||--o{ jobs_applications__job_posting : "employment"
+    jobs_applications__job_posting ||--o{ jobs_applications__job_work_type : "work_modes"
+    master_data__work_type ||--o{ jobs_applications__job_work_type : "mode"
+    jobs_applications__job_posting ||--o{ jobs_applications__job_location : "cities"
+    jobs_applications__job_posting ||--o{ jobs_applications__job_required_skill : "skills"
+    jobs_applications__job_posting ||--o{ jobs_applications__job_required_qualification : "quals"
+    jobs_applications__job_posting ||--o{ jobs_applications__job_recruiter_assignment : "assigned"
+    organisation__organisation_member ||--o{ jobs_applications__job_recruiter_assignment : "recruiter"
+    jobs_applications__job_posting o|--o{ jobs_applications__questionnaire : "screens"
+    jobs_applications__questionnaire ||--o{ jobs_applications__questionnaire_question : "questions"
+    jobs_applications__job_posting ||--o{ jobs_applications__application : "applications"
+    profile__candidate ||--o{ jobs_applications__application : "applies"
+    jobs_applications__application ||--o{ jobs_applications__application_answer : "answers"
+    jobs_applications__questionnaire_question ||--o{ jobs_applications__application_answer : "answered"
+    jobs_applications__application ||--|{ jobs_applications__application_status_history : "history"
+    jobs_applications__application ||--o{ jobs_applications__application_shortlist : "shortlists"
+    jobs_applications__application ||--o{ jobs_applications__interview : "interviews"
+    jobs_applications__interview ||--o{ jobs_applications__interview_panelist : "panel"
+    jobs_applications__application ||--o{ jobs_applications__job_offer : "offers"
+    jobs_applications__application ||--o| jobs_applications__application_outcome : "outcome"
+    profile__candidate o|--o{ jobs_applications__job_search_history : "searches"
+
+    %% =========================================================================
+    %% MODULE 6: gig_marketplace (10 entities)
+    %% =========================================================================
+    gig_marketplace__gig_worker_profile {
+        bigint id PK
+        bigint user_account_id FK
+        bigint candidate_id FK
+    }
+    gig_marketplace__gig_service_offering {
+        bigint id PK
+        bigint gig_worker_profile_id FK
+        bigint skill_id FK
+    }
+    gig_marketplace__gig_worker_availability {
+        bigint id PK
+        bigint gig_worker_profile_id FK
+    }
+    gig_marketplace__gig_request {
+        bigint id PK
+        bigint requester_user_account_id FK
+        bigint organisation_id FK
+        bigint work_type_id FK
+    }
+    gig_marketplace__gig_request_skill {
+        bigint id PK
+        bigint gig_request_id FK
+        bigint skill_id FK
+    }
+    gig_marketplace__gig_application {
+        bigint id PK
+        bigint gig_request_id FK
+        bigint gig_worker_profile_id FK
+    }
+    gig_marketplace__gig_assignment {
+        bigint id PK
+        bigint gig_request_id FK
+        bigint gig_application_id FK
+        bigint gig_worker_profile_id FK
+    }
+    gig_marketplace__gig_earning_reference {
+        bigint id PK
+        bigint gig_assignment_id FK
+        bigint gig_worker_profile_id FK
+    }
+    gig_marketplace__gig_preference_list {
+        bigint id PK
+        bigint owner_user_account_id FK
+        bigint gig_worker_profile_id FK
+    }
+    gig_marketplace__gig_rating {
+        bigint id PK
+        bigint gig_assignment_id FK
+        bigint rater_user_account_id FK
+    }
+
+    administration__user_account ||--|| gig_marketplace__gig_worker_profile : "worker"
+    profile__candidate o|--o| gig_marketplace__gig_worker_profile : "optional_candidate"
+    gig_marketplace__gig_worker_profile ||--o{ gig_marketplace__gig_service_offering : "services"
+    gig_marketplace__gig_worker_profile ||--o{ gig_marketplace__gig_worker_availability : "slots"
+    gig_marketplace__gig_request ||--o{ gig_marketplace__gig_request_skill : "skills"
+    gig_marketplace__gig_request ||--o{ gig_marketplace__gig_application : "bids"
+    gig_marketplace__gig_worker_profile ||--o{ gig_marketplace__gig_application : "applies"
+    gig_marketplace__gig_request ||--o{ gig_marketplace__gig_assignment : "awards"
+    gig_marketplace__gig_application ||--o| gig_marketplace__gig_assignment : "assigned"
+    gig_marketplace__gig_assignment ||--o{ gig_marketplace__gig_earning_reference : "earnings"
+    gig_marketplace__gig_worker_profile ||--o{ gig_marketplace__gig_preference_list : "fav_blacklist"
+    gig_marketplace__gig_assignment ||--o{ gig_marketplace__gig_rating : "ratings"
+
+    %% =========================================================================
+    %% MODULE 7: licences (6 entities)
+    %% =========================================================================
+    licences__subscription_licence {
+        bigint id PK
+        bigint organisation_id FK
+        bigint subscription_id FK
+        varchar licence_key_code UK
+    }
+    licences__licence_seat {
+        bigint id PK
+        bigint subscription_licence_id FK
+        bigint user_account_id FK
+    }
+    licences__user_device {
+        bigint id PK
+        bigint user_account_id FK
+        bigint subscription_licence_id FK
+    }
+    licences__user_session {
+        bigint id PK
+        bigint user_account_id FK
+        bigint subscription_licence_id FK
+        bigint licence_seat_id FK
+        bigint user_device_id FK
+    }
+    licences__login_history {
+        bigint id PK
+        bigint user_account_id FK
+        bigint user_device_id FK
+        bigint user_session_id FK
+    }
+    licences__session_revocation_event {
+        bigint id PK
+        bigint user_session_id FK
+    }
+
+    organisation__organisation ||--o{ licences__subscription_licence : "owns"
+    subscriptions__subscription ||--o{ licences__subscription_licence : "provisions"
+    licences__subscription_licence ||--o{ licences__licence_seat : "seats"
+    administration__user_account ||--o{ licences__licence_seat : "occupies"
+    administration__user_account ||--o{ licences__user_device : "devices"
+    administration__user_account ||--o{ licences__user_session : "sessions"
+    licences__user_device o|--o{ licences__user_session : "on"
+    licences__user_session ||--o{ licences__session_revocation_event : "revoked"
+    licences__user_session o|--o{ licences__login_history : "creates"
+
+    %% =========================================================================
+    %% MODULE 8: sourcing (6 entities)
+    %% =========================================================================
+    sourcing__sourcing_request {
+        bigint id PK
+        bigint organisation_id FK
+        bigint job_posting_id FK
+        bigint consultant_user_account_id FK
+    }
+    sourcing__consultant_openness {
+        bigint id PK
+        bigint consultant_user_account_id FK
+    }
+    sourcing__sourcing_request_response {
+        bigint id PK
+        bigint sourcing_request_id FK
+        bigint consultant_user_account_id FK
+    }
+    sourcing__outreach_batch {
+        bigint id PK
+        bigint organisation_id FK
+        bigint sourcing_request_id FK
+    }
+    sourcing__outreach_recipient {
+        bigint id PK
+        bigint outreach_batch_id FK
+        bigint candidate_id FK
+    }
+    sourcing__sourcing_shortlist {
+        bigint id PK
+        bigint sourcing_request_id FK
+        bigint job_posting_id FK
+        bigint candidate_id FK
+    }
+
+    jobs_applications__job_posting ||--o{ sourcing__sourcing_request : "mandates"
+    sourcing__sourcing_request o|--o{ jobs_applications__application : "sources"
+    administration__user_account ||--o| sourcing__consultant_openness : "openness"
+    sourcing__sourcing_request ||--o{ sourcing__sourcing_request_response : "responses"
+    sourcing__sourcing_request o|--o{ sourcing__outreach_batch : "outreach"
+    sourcing__outreach_batch ||--o{ sourcing__outreach_recipient : "recipients"
+    profile__candidate ||--o{ sourcing__outreach_recipient : "messaged"
+    sourcing__sourcing_request ||--o{ sourcing__sourcing_shortlist : "shortlists"
+    profile__candidate ||--o{ sourcing__sourcing_shortlist : "submitted"
+
+    %% =========================================================================
+    %% MODULE 9: subscriptions (11 entities)
+    %% =========================================================================
+    subscriptions__subscription_plan {
+        bigint id PK
+        varchar code UK
+    }
+    subscriptions__plan_entitlement {
+        bigint id PK
+        bigint subscription_plan_id FK
+    }
+    subscriptions__subscription {
+        bigint id PK
+        bigint organisation_id FK
+        bigint user_account_id FK
+        bigint subscription_plan_id FK
+    }
+    subscriptions__subscription_period {
+        bigint id PK
+        bigint subscription_id FK
+    }
+    subscriptions__payment_order {
+        bigint id PK
+        bigint subscription_id FK
+        bigint user_account_id FK
+        bigint organisation_id FK
+        varchar order_reference UK
+    }
+    subscriptions__invoice {
+        bigint id PK
+        bigint payment_order_id FK
+        varchar invoice_number UK
+    }
+    subscriptions__refund {
+        bigint id PK
+        bigint payment_order_id FK
+        bigint invoice_id FK
+        varchar refund_reference UK
+    }
+    subscriptions__wallet {
+        bigint id PK
+        bigint organisation_id FK
+        bigint user_account_id FK
+    }
+    subscriptions__wallet_ledger {
+        bigint id PK
+        bigint wallet_id FK
+        bigint reversal_of_ledger_id FK
+    }
+    subscriptions__credit_consumption {
+        bigint id PK
+        bigint wallet_id FK
+        bigint wallet_ledger_id FK
+    }
+    subscriptions__profile_download_history {
+        bigint id PK
+        bigint candidate_id FK
+        bigint subscription_id FK
+        bigint credit_consumption_id FK
+    }
+
+    subscriptions__subscription_plan ||--o{ subscriptions__plan_entitlement : "entitlements"
+    subscriptions__subscription_plan ||--o{ subscriptions__subscription : "plan"
+    subscriptions__subscription ||--o{ subscriptions__subscription_period : "periods"
+    subscriptions__subscription o|--o{ subscriptions__payment_order : "orders"
+    subscriptions__payment_order ||--o| subscriptions__invoice : "invoice"
+    subscriptions__payment_order ||--o{ subscriptions__refund : "refunds"
+    subscriptions__wallet ||--o{ subscriptions__wallet_ledger : "ledger"
+    subscriptions__wallet_ledger o|--o{ subscriptions__wallet_ledger : "reverses"
+    subscriptions__wallet ||--o{ subscriptions__credit_consumption : "consumes"
+    subscriptions__wallet_ledger ||--o| subscriptions__credit_consumption : "debit"
+    profile__candidate ||--o{ subscriptions__profile_download_history : "downloaded"
+
+    %% =========================================================================
+    %% MODULE 10: notifications (9 entities)
+    %% =========================================================================
+    notifications__user_notification_preference {
+        bigint id PK
+        bigint user_account_id FK
+    }
+    notifications__job_alert_preference {
+        bigint id PK
+        bigint candidate_id FK
+    }
+    notifications__user_privacy_setting {
+        bigint id PK
+        bigint user_account_id FK
+        bigint preferred_ui_language_id FK
+    }
+    notifications__notification_delivery {
+        bigint id PK
+        bigint recipient_user_account_id FK
+    }
+    notifications__community_post {
+        bigint id PK
+        bigint author_user_account_id FK
+        bigint parent_post_id FK
+    }
+    notifications__community_reaction {
+        bigint id PK
+        bigint community_post_id FK
+        bigint user_account_id FK
+    }
+    notifications__support_ticket {
+        bigint id PK
+        bigint reporter_user_account_id FK
+        bigint organisation_id FK
+    }
+    notifications__faq_entry {
+        bigint id PK
+        bigint language_id FK
+    }
+    notifications__referral_event {
+        bigint id PK
+        bigint candidate_referral_id FK
+    }
+
+    administration__user_account ||--o{ notifications__user_notification_preference : "prefs"
+    profile__candidate ||--o{ notifications__job_alert_preference : "alerts"
+    administration__user_account ||--|| notifications__user_privacy_setting : "privacy"
+    administration__user_account ||--o{ notifications__notification_delivery : "notified"
+    administration__user_account ||--o{ notifications__community_post : "posts"
+    notifications__community_post o|--o{ notifications__community_post : "replies"
+    notifications__community_post ||--o{ notifications__community_reaction : "reactions"
+    administration__user_account ||--o{ notifications__support_ticket : "tickets"
+    master_data__language ||--o{ notifications__faq_entry : "faq_lang"
+    profile__candidate_referral ||--o{ notifications__referral_event : "events"
+
+    %% =========================================================================
+    %% MODULE 11: analytics (8 entities — Decoupled Star Schema)
+    %% =========================================================================
+    analytics__dim_date {
+        bigint id PK
+        integer date_key UK
+    }
+    analytics__dim_organisation {
+        bigint id PK
+        bigint source_organisation_id UK
+    }
+    analytics__dim_job_posting {
+        bigint id PK
+        bigint source_job_posting_id UK
+    }
+    analytics__dim_candidate {
+        bigint id PK
+        bigint source_candidate_id UK
+    }
+    analytics__dim_application_stage {
+        bigint id PK
+        varchar stage_code UK
+    }
+    analytics__fact_job_demand {
+        bigint id PK
+        bigint date_id FK
+        bigint dim_organisation_id FK
+        bigint dim_job_posting_id FK
+    }
+    analytics__fact_application_pipeline {
+        bigint id PK
+        bigint applied_date_id FK
+        bigint stage_date_id FK
+        bigint dim_organisation_id FK
+        bigint dim_job_posting_id FK
+        bigint dim_candidate_id FK
+        bigint dim_application_stage_id FK
+    }
+    analytics__fact_revenue_transaction {
+        bigint id PK
+        bigint transaction_date_id FK
+        bigint dim_organisation_id FK
+    }
+
+    analytics__dim_date ||--o{ analytics__fact_job_demand : "date"
+    analytics__dim_organisation ||--o{ analytics__fact_job_demand : "org"
+    analytics__dim_job_posting ||--o{ analytics__fact_job_demand : "job"
+    analytics__dim_date ||--o{ analytics__fact_application_pipeline : "dates"
+    analytics__dim_organisation ||--o{ analytics__fact_application_pipeline : "org"
+    analytics__dim_job_posting ||--o{ analytics__fact_application_pipeline : "job"
+    analytics__dim_candidate ||--o{ analytics__fact_application_pipeline : "candidate"
+    analytics__dim_application_stage ||--o{ analytics__fact_application_pipeline : "stage"
+    analytics__dim_date ||--o{ analytics__fact_revenue_transaction : "date"
+    analytics__dim_organisation o|--o{ analytics__fact_revenue_transaction : "org"

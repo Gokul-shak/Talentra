@@ -1,0 +1,104 @@
+%% Talentra — Cross-Module Relationship & Boundary Diagram
+%% Separates all 11 schemas visually using subgraphs and highlights key cross-schema foreign keys and ETL lineage.
+flowchart LR
+    subgraph MD["1. master_data"]
+        md_geo["country / state / city"]
+        md_tax["skill / qualification / industry / job_role"]
+        md_type["employment_type / work_type / language"]
+        md_lkp["lookup_type / lookup_value / translations"]
+    end
+
+    subgraph ADM["2. administration"]
+        adm_usr["user_account / user_credential"]
+        adm_rbac["role / permission / user_role"]
+        adm_gov["consent_record / audit_log / user_block / system_error_log"]
+    end
+
+    subgraph ORG["3. organisation"]
+        org_core["organisation / location / registration"]
+        org_mem["organisation_member / verification_review"]
+    end
+
+    subgraph PROF["4. profile"]
+        prof_cand["candidate / contact / resume / completion"]
+        prof_hist["education / experience / projects / assessments / courses"]
+        prof_junc["candidate_skill / language / qualification"]
+        prof_act["views / activity / bookmarks / shortlists / referral"]
+    end
+
+    subgraph JOBS["5. jobs_applications"]
+        job_post["job_posting / job_work_type / job_location"]
+        job_req["job_required_skill / qualification / recruiter_assignment"]
+        job_app["application / answers / status_history / shortlist"]
+        job_pipe["interview / panelist / job_offer / outcome / search_history"]
+    end
+
+    subgraph GIG["6. gig_marketplace"]
+        gig_prof["gig_worker_profile / offering / availability"]
+        gig_flow["gig_request / skill / application / assignment"]
+        gig_set["gig_earning_reference / preference_list / rating"]
+    end
+
+    subgraph LIC["7. licences"]
+        lic_sub["subscription_licence / licence_seat"]
+        lic_ses["user_device / user_session / login_history / revocation"]
+    end
+
+    subgraph SRC["8. sourcing"]
+        src_req["sourcing_request / consultant_openness / response"]
+        src_out["outreach_batch / outreach_recipient / sourcing_shortlist"]
+    end
+
+    subgraph SUB["9. subscriptions (modules/subscriptions_payments)"]
+        sub_plan["subscription_plan / plan_entitlement / subscription / period"]
+        sub_pay["payment_order / invoice / refund"]
+        sub_wal["wallet / wallet_ledger / credit_consumption / download_history"]
+    end
+
+    subgraph NOTIF["10. notifications"]
+        not_pref["notification_pref / job_alert_pref / privacy_setting"]
+        not_msg["notification_delivery / support_ticket / faq_entry"]
+        not_comm["community_post / community_reaction / referral_event"]
+    end
+
+    subgraph ANA["11. analytics (Decoupled Star Schema)"]
+        ana_dim["dim_date / dim_organisation / dim_job_posting / dim_candidate / dim_stage"]
+        ana_fact["fact_job_demand / fact_application_pipeline / fact_revenue_transaction / MVs"]
+    end
+
+    %% Core Cross-Schema Foreign Keys
+    adm_usr -->|"preferred_language_id, lookup_value"| MD
+    org_core -->|"industry_id, city_id, country_id"| MD
+    org_mem -->|"user_account_id"| adm_usr
+    adm_gov -->|"user_block -> blocked_organisation_id"| org_core
+
+    prof_cand -->|"1:1 user_account_id"| adm_usr
+    prof_junc -->|"skill_id, language_id, qualification_id"| MD
+    prof_act -->|"organisation_id, viewer_user_account_id"| org_core
+
+    job_post -->|"organisation_id"| org_core
+    job_post -->|"job_role_id, industry_id, employment_type_id, work_type_id"| MD
+    job_req -->|"composite FK (organisation_member_id, organisation_id)"| org_mem
+    job_app -->|"candidate_id, candidate_resume_id"| prof_cand
+    job_app -->|"sourcing_request_id"| src_req
+
+    gig_prof -->|"1:1 user_account_id, optional candidate_id"| prof_cand
+    gig_flow -->|"requester_user, organisation_id, skill_id, work_type_id"| org_core
+
+    sub_plan -->|"organisation_id / user_account_id"| org_core
+    lic_sub -->|"subscription_id, organisation_id"| sub_plan
+    lic_ses -->|"user_account_id"| adm_usr
+
+    src_req -->|"job_posting_id (is_open_to_consultants=TRUE)"| job_post
+    src_out -->|"candidate_id"| prof_cand
+    sub_wal -->|"profile_download_history -> candidate_id, resume_id"| prof_cand
+
+    not_pref -->|"user_account_id, candidate_id, master_data"| prof_cand
+    not_comm -->|"candidate_referral_id"| prof_act
+
+    %% Decoupled ETL / ELT Lineage (No runtime FKs)
+    org_core -.->|"ETL Lineage (source_organisation_id)"| ana_dim
+    job_post -.->|"ETL Lineage (source_job_posting_id)"| ana_dim
+    prof_cand -.->|"De-identified ETL (source_candidate_id)"| ana_dim
+    job_app -.->|"Pipeline ETL"| ana_fact
+    sub_pay -.->|"Revenue ETL (source_payment_order_id)"| ana_fact

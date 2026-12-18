@@ -1,0 +1,196 @@
+%% Module 5: jobs_applications ER Diagram
+erDiagram
+    job_posting {
+        bigint id PK
+        bigint organisation_id FK
+        bigint hiring_manager_user_account_id FK
+        bigint job_role_id FK
+        bigint industry_id FK
+        bigint employment_type_id FK
+        bigint primary_city_id FK
+        varchar title
+        varchar reference_code
+        integer vacancy_count
+        numeric min_salary_amount
+        numeric max_salary_amount
+        char_3 salary_currency
+        boolean is_open_to_consultants
+        bigint publishing_status_lookup_value_id FK
+        timestamptz deleted_at
+    }
+    job_work_type {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint work_type_id FK
+        boolean is_primary
+    }
+    job_location {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint city_id FK
+        boolean is_primary
+    }
+    job_required_skill {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint skill_id FK
+        bigint requirement_level_lookup_value_id FK
+        numeric min_years_experience
+    }
+    job_required_qualification {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint qualification_id FK
+        boolean is_mandatory
+    }
+    job_recruiter_assignment {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint organisation_id FK
+        bigint organisation_member_id FK
+        boolean is_lead_recruiter
+        boolean is_active
+    }
+    questionnaire {
+        bigint id PK
+        bigint organisation_id FK
+        bigint job_posting_id FK
+        varchar title
+        boolean is_active
+        timestamptz deleted_at
+    }
+    questionnaire_question {
+        bigint id PK
+        bigint questionnaire_id FK
+        text question_text
+        bigint question_type_lookup_value_id FK
+        boolean is_required
+        integer sort_order
+        timestamptz deleted_at
+    }
+    application {
+        bigint id PK
+        bigint job_posting_id FK
+        bigint candidate_id FK
+        bigint candidate_resume_id FK
+        bigint application_source_lookup_value_id FK
+        bigint sourcing_request_id FK
+        bigint current_status_lookup_value_id FK
+        timestamptz applied_at
+        timestamptz last_status_changed_at
+        timestamptz deleted_at
+    }
+    application_answer {
+        bigint id PK
+        bigint application_id FK
+        bigint questionnaire_question_id FK
+        text answer_text
+        jsonb answer_json
+    }
+    application_status_history {
+        bigint id PK
+        bigint application_id FK
+        bigint from_status_lookup_value_id FK
+        bigint to_status_lookup_value_id FK
+        bigint changed_by_user_account_id FK
+        timestamptz changed_at
+    }
+    application_shortlist {
+        bigint id PK
+        bigint application_id FK
+        bigint job_posting_id FK
+        bigint shortlisted_by_user_account_id FK
+        bigint shortlist_stage_lookup_value_id FK
+        integer rank_order
+        boolean is_active
+    }
+    interview {
+        bigint id PK
+        bigint application_id FK
+        integer round_number
+        bigint interview_type_lookup_value_id FK
+        bigint interview_status_lookup_value_id FK
+        timestamptz scheduled_start_at
+        timestamptz scheduled_end_at
+        numeric rating_score
+        timestamptz deleted_at
+    }
+    interview_panelist {
+        bigint id PK
+        bigint interview_id FK
+        bigint user_account_id FK
+        bigint role_in_panel_lookup_value_id FK
+        numeric score
+        timestamptz submitted_at
+    }
+    job_offer {
+        bigint id PK
+        bigint application_id FK
+        integer offer_version
+        numeric offered_salary_amount
+        char_3 offered_salary_currency
+        date offered_joining_date
+        bigint offer_status_lookup_value_id FK
+        timestamptz deleted_at
+    }
+    application_outcome {
+        bigint id PK
+        bigint application_id FK
+        bigint outcome_type_lookup_value_id FK
+        bigint outcome_reason_lookup_value_id FK
+        date actual_joining_date
+        bigint recorded_by_user_account_id FK
+        timestamptz recorded_at
+    }
+    job_search_history {
+        bigint id PK
+        bigint user_account_id FK
+        bigint candidate_id FK
+        varchar search_query
+        jsonb filters_json
+        integer result_count
+        timestamptz searched_at
+    }
+
+    organisation__organisation {
+        bigint id PK
+    }
+    organisation__organisation_member {
+        bigint id PK
+    }
+    profile__candidate {
+        bigint id PK
+    }
+    master_data__work_type {
+        bigint id PK
+    }
+    master_data__skill {
+        bigint id PK
+    }
+    sourcing__sourcing_request {
+        bigint id PK
+    }
+
+    organisation__organisation ||--o{ job_posting : "publishes"
+    job_posting ||--o{ job_work_type : "supports_mode"
+    master_data__work_type ||--o{ job_work_type : "mode_for"
+    job_posting ||--o{ job_location : "offered_at"
+    job_posting ||--o{ job_required_skill : "requires"
+    master_data__skill ||--o{ job_required_skill : "required_by"
+    job_posting ||--o{ job_required_qualification : "requires"
+    job_posting ||--o{ job_recruiter_assignment : "assigned_via_org_guard"
+    organisation__organisation_member ||--o{ job_recruiter_assignment : "manages"
+    job_posting o|--o{ questionnaire : "screens_with"
+    questionnaire ||--o{ questionnaire_question : "contains"
+    job_posting ||--o{ application : "receives"
+    profile__candidate ||--o{ application : "submits"
+    sourcing__sourcing_request o|--o{ application : "sources"
+    application ||--o{ application_answer : "provides"
+    questionnaire_question ||--o{ application_answer : "answered_in"
+    application ||--|{ application_status_history : "transitions"
+    application ||--o{ application_shortlist : "shortlisted_in"
+    application ||--o{ interview : "schedules"
+    interview ||--o{ interview_panelist : "evaluated_by"
+    application ||--o{ job_offer : "extends"
+    application ||--o| application_outcome : "concludes_with"
+    profile__candidate o|--o{ job_search_history : "searches"

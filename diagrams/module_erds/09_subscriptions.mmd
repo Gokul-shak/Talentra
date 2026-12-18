@@ -1,0 +1,156 @@
+%% Module 9: subscriptions (modules/subscriptions_payments) ER Diagram
+erDiagram
+    subscription_plan {
+        bigint id PK
+        varchar code UK
+        varchar name
+        bigint target_audience_lookup_value_id FK
+        bigint billing_cycle_lookup_value_id FK
+        numeric price_amount
+        char_3 currency_code
+        integer default_max_users
+        integer default_max_devices_per_user
+        boolean is_active
+        timestamptz deleted_at
+    }
+    plan_entitlement {
+        bigint id PK
+        bigint subscription_plan_id FK
+        varchar entitlement_code
+        varchar entitlement_name
+        integer quota_limit
+        boolean is_unlimited
+        numeric credit_grant_amount
+    }
+    subscription {
+        bigint id PK
+        bigint organisation_id FK
+        bigint user_account_id FK
+        bigint subscription_plan_id FK
+        bigint subscription_status_lookup_value_id FK
+        boolean auto_renew
+        timestamptz started_at
+        timestamptz current_period_start
+        timestamptz current_period_end
+        timestamptz cancelled_at
+        timestamptz deleted_at
+    }
+    subscription_period {
+        bigint id PK
+        bigint subscription_id FK
+        timestamptz period_start
+        timestamptz period_end
+        bigint period_status_lookup_value_id FK
+        boolean is_renewal
+        boolean is_voided
+        timestamptz cancelled_at
+    }
+    payment_order {
+        bigint id PK
+        bigint subscription_id FK
+        bigint user_account_id FK
+        bigint organisation_id FK
+        varchar order_reference UK
+        bigint order_type_lookup_value_id FK
+        numeric gross_amount
+        numeric tax_amount
+        numeric net_amount
+        char_3 currency_code
+        bigint payment_status_lookup_value_id FK
+        varchar external_gateway_name
+        varchar external_gateway_payment_ref
+        timestamptz paid_at
+    }
+    invoice {
+        bigint id PK
+        bigint payment_order_id FK
+        bigint organisation_id FK
+        bigint user_account_id FK
+        varchar invoice_number UK
+        bigint invoice_status_lookup_value_id FK
+        numeric total_amount
+        char_3 currency_code
+        timestamptz issued_at
+    }
+    refund {
+        bigint id PK
+        bigint payment_order_id FK
+        bigint invoice_id FK
+        varchar refund_reference UK
+        numeric refund_amount
+        char_3 currency_code
+        bigint refund_status_lookup_value_id FK
+        varchar external_gateway_refund_ref
+        timestamptz processed_at
+    }
+    wallet {
+        bigint id PK
+        bigint organisation_id FK
+        bigint user_account_id FK
+        char_3 currency_code
+        numeric cached_balance
+        boolean is_active
+        timestamptz deleted_at
+    }
+    wallet_ledger {
+        bigint id PK
+        bigint wallet_id FK
+        bigint entry_type_lookup_value_id FK
+        numeric amount
+        char_1 direction
+        numeric balance_after
+        char_3 currency_code
+        bigint reversal_of_ledger_id FK
+        timestamptz occurred_at
+    }
+    credit_consumption {
+        bigint id PK
+        bigint wallet_id FK
+        bigint wallet_ledger_id FK
+        bigint user_account_id FK
+        varchar feature_code
+        numeric units_consumed
+        numeric credits_charged
+        char_3 currency_code
+        timestamptz consumed_at
+    }
+    profile_download_history {
+        bigint id PK
+        bigint candidate_id FK
+        bigint candidate_resume_id FK
+        bigint downloaded_by_user_account_id FK
+        bigint organisation_id FK
+        bigint subscription_id FK
+        bigint credit_consumption_id FK
+        bigint download_format_lookup_value_id FK
+        timestamptz downloaded_at
+    }
+
+    organisation__organisation {
+        bigint id PK
+    }
+    administration__user_account {
+        bigint id PK
+    }
+    profile__candidate {
+        bigint id PK
+    }
+
+    subscription_plan ||--o{ plan_entitlement : "grants"
+    subscription_plan ||--o{ subscription : "subscribed_as"
+    organisation__organisation o|--o{ subscription : "subscribes"
+    administration__user_account o|--o{ subscription : "subscribes"
+    subscription ||--o{ subscription_period : "has_non_overlapping"
+    subscription o|--o{ payment_order : "billed_via"
+    payment_order ||--o| invoice : "generates"
+    payment_order ||--o{ refund : "refunded_by"
+    invoice o|--o{ refund : "credited_by"
+    organisation__organisation o|--o| wallet : "owns"
+    administration__user_account o|--o| wallet : "owns"
+    wallet ||--o{ wallet_ledger : "appends"
+    wallet_ledger o|--o{ wallet_ledger : "reverses"
+    wallet ||--o{ credit_consumption : "spends"
+    wallet_ledger ||--o| credit_consumption : "records_debit"
+    profile__candidate ||--o{ profile_download_history : "exported_in"
+    subscription o|--o{ profile_download_history : "covered_by"
+    credit_consumption o|--o{ profile_download_history : "charged_via"
