@@ -88,6 +88,8 @@ removes only records matching `synthetic.candidate.*@example.test`.
 - [Diagram Conversion Guide](documentation/diagram_conversion_guide.md)
 - [Competitive Benchmark](documentation/competitive_benchmark.md)
 - [Verified Performance and Scale Report](documentation/performance_report.md)
+- [Interactive Performance Matrix Dashboard](documentation/performance_dashboard.html)
+- [Backup and Restore Strategy and Local Drill Results](documentation/backup_restore.md)
 - [Rule Compliance Table (10 Rule Groups)](documentation/rule_compliance_table.md)
 
 ## Gate 2 Deliverables (Performance, Security, Operations)
@@ -95,7 +97,7 @@ removes only records matching `synthetic.candidate.*@example.test`.
 - [Performance Validation Script](scripts/performance_validation.py) — schema-aligned operational benchmark queries with p50/p95/p99
 - [Extrapolation Report](scripts/extrapolation_report.py) — 10M/100M projection, bottleneck identification
 - [Security Design Note](scripts/security_design_note.py) — PII per module, STRIDE threat model, audit tests
-- [Backup/Restore Test](scripts/backup_restore_test.py) — backup checks; physical restore and PITR are reported as skipped until actually exercised
+- [Backup/Restore Test](scripts/backup_restore_test.py) — physical restore and PITR remain pending; full-size logical restore has been verified locally
 - [Synthetic Data Generator](scripts/generate_synthetic_data.py) — resumable, batched user/candidate/skill data generation (supports 10M)
 - [Synthetic Hiring Data Generator](scripts/generate_synthetic_hiring_data.py) — resumable 100K-job/5M-application workload
 - [Partitioning Strategy](database/partitioning_strategy.sql) — native range/hash partition companions for audit, wallet ledger, candidates, and applications

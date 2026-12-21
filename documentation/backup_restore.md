@@ -15,6 +15,23 @@
 | **Logical (pg_dump)** | Daily 03:00 UTC | 14 days | ≤ 5 min | ~45 min/100GB | Schema migration, selective restore, cross-version |
 | **Incremental (pg_basebackup --incremental)** | Hourly | 7 days | ≤ 1 hour | ~10 min/100GB | Faster recovery (PG 17+) |
 
+These are proposed operating targets, not configured schedules or verified
+production RPO/RTO guarantees.
+
+## Local Full-Size Logical Restore Drill
+
+On 2026-12-21, a custom-format logical backup of the local PostgreSQL 19 test
+database was restored into a uniquely named, isolated temporary database. The
+775.9 MiB compressed dump took 1.4 minutes to create; `pg_restore` took 7.2
+minutes. Exact row counts matched for candidate profiles, job postings,
+applications, organizations, user accounts, wallet ledger entries, and audit
+logs. The temporary restore database and dump were removed after verification.
+
+This validates a same-host logical backup/restore path and gives a local
+restore-time measurement only. It does not validate off-host backup survival,
+physical restore, production RTO/RPO, or point-in-time recovery. PITR was not
+available on this server (`archive_mode=off`, `archive_command` disabled).
+
 ---
 
 ## 2. Physical Backup (pg_basebackup)

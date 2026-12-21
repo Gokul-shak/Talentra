@@ -2,9 +2,9 @@ name: Talentra CI
 
 on:
   push:
-    branches: [main, Dhanu, Gokul, database-design]
+    branches: [main, Dhanu, Gokul, database-design, kamalesh]
   pull_request:
-    branches: [main, Dhanu, Gokul]
+    branches: [main, Dhanu, Gokul, kamalesh]
 
 env:
   PG_VERSION: 16
@@ -266,6 +266,7 @@ jobs:
             "documentation/competitive_benchmark.md"
             "documentation/rule_compliance_table.md"
             "documentation/performance_report.md"
+            "documentation/performance_dashboard.html"
             "documentation/security_design.md"
             "documentation/backup_restore.md"
           )
@@ -468,7 +469,7 @@ jobs:
   full-integration:
     name: Full Integration Test
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/Dhanu'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/Dhanu' || github.ref == 'refs/heads/kamalesh')
     services:
       postgres:
         image: postgres:16

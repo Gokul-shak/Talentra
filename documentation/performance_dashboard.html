@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Measured Talentra database performance at synthetic 10M-candidate and 100K-job scale.">
+  <title>Talentra | Performance Matrix</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172033;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --surface: #ffffff;
+      --canvas: #f3f6fb;
+      --navy: #101b35;
+      --blue: #2563eb;
+      --green: #15803d;
+      --amber: #a16207;
+      --red: #b91c1c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+    }
+
+    a { color: #1d4ed8; }
+
+    .hero {
+      padding: 38px max(24px, calc((100% - 1180px) / 2)) 34px;
+      background: linear-gradient(120deg, #101b35, #1d3b70);
+      color: white;
+    }
+
+    .hero p, .hero a { color: #cbd9f4; }
+    .eyebrow { margin: 0 0 8px; color: #93c5fd !important; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(30px, 5vw, 46px); line-height: 1.1; }
+    .hero-copy { max-width: 760px; margin: 14px 0 0; }
+    main { max-width: 1180px; margin: 0 auto; padding: 26px 24px 54px; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin: 0 0 22px;
+    }
+
+    .card, .panel {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+    }
+
+    .card { padding: 18px; }
+    .card-label { display: block; color: var(--muted); font-size: 12px; font-weight: 650; }
+    .card-value { display: block; margin-top: 6px; font-size: 25px; font-weight: 750; letter-spacing: -.03em; }
+    .card-note { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+    .panel { margin-top: 18px; padding: 22px; }
+    h2 { margin: 0; font-size: 20px; }
+    .section-note { margin: 5px 0 16px; color: var(--muted); }
+
+    .notice {
+      margin: 0 0 20px;
+      padding: 14px 16px;
+      border: 1px solid #facc15;
+      border-radius: 10px;
+      background: #fffbeb;
+      color: #713f12;
+    }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0; }
+    input, select {
+      min-height: 40px;
+      padding: 8px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: white;
+      color: var(--ink);
+      font: inherit;
+    }
+    input { flex: 1 1 260px; }
+    select { flex: 0 0 auto; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 11px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    th { background: #f8fafc; color: #475569; font-size: 12px; letter-spacing: .03em; text-transform: uppercase; }
+    tbody tr:hover { background: #f8fafc; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge.measured { background: #dcfce7; color: var(--green); }
+    .badge.limited { background: #fef3c7; color: var(--amber); }
+    .badge.system { background: #e0e7ff; color: #3730a3; }
+    .empty { padding: 20px; color: var(--muted); text-align: center; }
+    .footnote { margin: 13px 0 0; color: var(--muted); font-size: 13px; }
+    .comparison td:first-child { font-weight: 650; }
+    .comparison tr:last-child td { border-bottom: 0; }
+    .source { margin-top: 22px; color: var(--muted); font-size: 13px; }
+
+    @media (max-width: 600px) {
+      main { padding: 18px 14px 36px; }
+      .hero { padding: 30px 18px; }
+      .panel { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <p class="eyebrow">Talentra database · local PostgreSQL 19</p>
+    <h1>Performance matrix</h1>
+    <p class="hero-copy">Measured query latency and scale indicators for the synthetic 10M-candidate, 100K-job, 5M-application dataset. Use the filters to compare query families and identify paths that need optimization.</p>
+  </header>
+
+  <main>
+    <section class="cards" aria-label="Dataset summary">
+      <article class="card">
+        <span class="card-label">Candidate profiles</span>
+        <span class="card-value">10.0M</span>
+        <span class="card-note">10M synthetic user accounts</span>
+      </article>
+      <article class="card">
+        <span class="card-label">Hiring workload</span>
+        <span class="card-value">100K / 5M</span>
+        <span class="card-note">Jobs / applications</span>
+      </article>
+      <article class="card">
+        <span class="card-label">Database footprint</span>
+        <span class="card-value">~11 GB</span>
+        <span class="card-note">Local PostgreSQL test database</span>
+      </article>
+      <article class="card">
+        <span class="card-label">Slowest measured p95</span>
+        <span class="card-value">7.66 s</span>
+        <span class="card-note">Candidate-skill aggregation</span>
+      </article>
+    </section>
+
+    <p class="notice"><strong>Interpretation:</strong> These are local database timings, not application end-to-end latency or an SLA. The main matrix uses 100 sequential iterations from one client. Audit volume, wallet count, and the hiring-funnel view lack representative data and are flagged below.</p>
+
+    <section class="panel" aria-labelledby="matrix-title">
+      <h2 id="matrix-title">Query latency matrix</h2>
+      <p class="section-note">Latency in milliseconds. Use the p95 header to sort; filter by query family or name.</p>
+      <div class="toolbar">
+        <input id="query-filter" type="search" placeholder="Filter by query name..." aria-label="Filter by query name">
+        <select id="category-filter" aria-label="Filter by category">
+          <option value="all">All categories</option>
+          <option value="Candidate">Candidate</option>
+          <option value="Hiring">Hiring</option>
+          <option value="Operations">Operations</option>
+          <option value="Analytics">Analytics</option>
+        </select>
+        <select id="quality-filter" aria-label="Filter by measurement quality">
+          <option value="all">All measurement types</option>
+          <option value="measured">Representative synthetic data</option>
+          <option value="limited">Limited / stale data</option>
+          <option value="system">System diagnostic</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table id="latency-table">
+          <thead>
+            <tr>
+              <th>Query</th><th>Category</th>
+              <th class="num">p50 ms</th><th class="num" aria-sort="descending"><button id="sort-p95" type="button" aria-label="Sort by p95 latency">p95 ms ↓</button></th>
+              <th class="num">p99 ms</th><th class="num">Mean ms</th><th>Data note</th>
+            </tr>
+          </thead>
+          <tbody id="latency-rows"></tbody>
+        </table>
+      </div>
+      <p id="empty-state" class="empty" hidden>No queries match these filters.</p>
+      <p class="footnote">Source: 100-iteration sequential benchmark. Values retain three decimal places from the measurement report.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="concurrency-title">
+      <h2 id="concurrency-title">Four-client aggregate diagnostic</h2>
+      <p class="section-note">Four simultaneous clients ran the candidate-skill aggregate three times each. Only 12 observations per setting; p95 is effectively the maximum.</p>
+      <div class="table-wrap">
+        <table class="comparison">
+          <thead><tr><th>Requested workers</th><th class="num">p50 ms</th><th class="num">p95 ms</th><th class="num">Batch wall time ms</th><th>Observation</th></tr></thead>
+          <tbody>
+            <tr><td>2 (current default)</td><td class="num">7,184.6</td><td class="num">11,881.5</td><td class="num">35,311.6</td><td><span class="badge measured">Best tested median</span></td></tr>
+            <tr><td>4</td><td class="num">9,789.4</td><td class="num">12,490.3</td><td class="num">37,435.9</td><td><span class="badge limited">No throughput gain</span></td></tr>
+            <tr><td>6</td><td class="num">9,382.3</td><td class="num">12,763.9</td><td class="num">37,435.3</td><td><span class="badge limited">No throughput gain</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="footnote">Diagnostic only: database-only workload, warm local cache, no application traffic. The results do not justify changing persistent PostgreSQL settings.</p>
+    </section>
+
+    <p class="source">Last measured: 2026-12-21 · Host: PostgreSQL 19.0, Windows x86_64, 15.8 GiB RAM · <a href="performance_report.md">Full methodology, limits, and reproducibility instructions</a></p>
+  </main>
+
+  <script>
+    const measurements = [
+      {name: "Candidate primary-key lookup", category: "Candidate", values: [0.521, 0.910, 1.073, 0.564], quality: "measured", note: "10M candidate profiles"},
+      {name: "Count active candidates", category: "Candidate", values: [884.335, 922.769, 944.971, 886.956], quality: "measured", note: "10M candidate profiles"},
+      {name: "Aggregate candidates by skill", category: "Candidate", values: [7215.469, 7664.389, 8638.121, 7233.410], quality: "measured", note: "29.9M skill links"},
+      {name: "Candidate profile with skills", category: "Candidate", values: [1.713, 2.317, 2.572, 2.233], quality: "measured", note: "10M candidates"},
+      {name: "Count job postings", category: "Hiring", values: [23.302, 32.238, 36.687, 25.014], quality: "measured", note: "100K jobs"},
+      {name: "Count applications", category: "Hiring", values: [694.886, 767.854, 847.332, 712.777], quality: "measured", note: "5M applications"},
+      {name: "Count organizations", category: "Hiring", values: [0.918, 1.501, 2.004, 1.238], quality: "measured", note: "1K synthetic organizations"},
+      {name: "Recent audit volume", category: "Operations", values: [0.446, 0.760, 0.879, 0.681], quality: "limited", note: "No representative audit volume"},
+      {name: "Count wallets", category: "Operations", values: [0.407, 0.647, 0.779, 0.484], quality: "limited", note: "No representative wallet volume"},
+      {name: "Monthly hiring funnel", category: "Analytics", values: [0.378, 0.625, 0.828, 0.432], quality: "limited", note: "Materialized view not refreshed"},
+      {name: "Partition health", category: "Operations", values: [0.506, 0.731, 0.938, 0.553], quality: "system", note: "Catalog diagnostic"},
+      {name: "Database size", category: "Operations", values: [497.176, 577.966, 587.364, 496.072], quality: "system", note: "Size lookup diagnostic"}
+    ];
+
+    const labels = {
+      measured: ["Representative data", "measured"],
+      limited: ["Limited data", "limited"],
+      system: ["System diagnostic", "system"]
+    };
+    const body = document.getElementById("latency-rows");
+    const empty = document.getElementById("empty-state");
+    const search = document.getElementById("query-filter");
+    const category = document.getElementById("category-filter");
+    const quality = document.getElementById("quality-filter");
+    let descending = true;
+
+    function render() {
+      const searchTerm = search.value.trim().toLowerCase();
+      const rows = measurements
+        .filter(item => item.name.toLowerCase().includes(searchTerm))
+        .filter(item => category.value === "all" || item.category === category.value)
+        .filter(item => quality.value === "all" || item.quality === quality.value)
+        .sort((left, right) => descending ? right.values[1] - left.values[1] : left.values[1] - right.values[1]);
+      body.replaceChildren();
+      for (const item of rows) {
+        const row = document.createElement("tr");
+        const cells = [
+          item.name,
+          item.category,
+          ...item.values.map(value => value.toFixed(3)),
+          item.note
+        ];
+        cells.forEach((value, index) => {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          if (index >= 2 && index <= 5) cell.className = "num";
+          if (index === 6) {
+            const badge = document.createElement("span");
+            const [text, className] = labels[item.quality];
+            badge.className = `badge ${className}`;
+            badge.textContent = text;
+            cell.replaceChildren(badge, document.createTextNode(` ${value}`));
+          }
+          row.appendChild(cell);
+        });
+        body.appendChild(row);
+      }
+      empty.hidden = rows.length > 0;
+    }
+
+    search.addEventListener("input", render);
+    [category, quality].forEach(control => control.addEventListener("change", render));
+    document.getElementById("sort-p95").addEventListener("click", event => {
+      descending = !descending;
+      event.currentTarget.textContent = descending ? "p95 ms ↓" : "p95 ms ↑";
+      event.currentTarget.closest("th").setAttribute("aria-sort", descending ? "descending" : "ascending");
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>

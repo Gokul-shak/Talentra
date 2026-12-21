@@ -1,5 +1,6 @@
 # Talentra Performance and Scale Validation
 
+- Interactive matrix: [Performance Dashboard](performance_dashboard.html)
 - **Last verified:** 2026-12-21
 - **Database:** PostgreSQL 19.0, Windows x86_64
 - **Host memory:** 15.8 GiB

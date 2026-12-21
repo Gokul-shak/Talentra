@@ -164,7 +164,7 @@
 | 9.4 | Health check queries | Implemented | `queries/01_validation_and_reporting.sql` — 15 validation queries | ✅ |
 | 9.5 | Performance benchmarks | Implemented | `scripts/performance_validation.py` — 12 queries, p50/p95/p99 | ✅ |
 | 9.6 | Scale extrapolation report | Implemented | `scripts/extrapolation_report.py` — 10M/100M projection | ✅ |
-| 9.7 | Backup/restore test with RTO | Partial | `scripts/backup_restore_test.py` can run backups and logical restore; physical restore and PITR are not executed by the harness. A full-size restore was not run. | ⚠️ |
+| 9.7 | Backup/restore test with RTO | Partial | Full-size local logical restore verified 2026-12-21: 7.2-minute restore and exact counts across seven key tables; physical restore and PITR remain untested (`archive_mode=off`). Proposed production RPO/RTO targets are not verified. | ⚠️ |
 | 9.8 | Synthetic data generator | Implemented | `scripts/generate_synthetic_data.py` — 10M users/candidates and ~30M skill links; `scripts/generate_synthetic_hiring_data.py` — 100K jobs/5M applications loaded and validated on PostgreSQL 19 | ✅ |
 | 9.9 | Monitoring views | Implemented | `database/monitoring_views.sql` — dedicated `monitoring` schema and persistent views | ✅ |
 
