@@ -104,7 +104,7 @@
 | 5.5 | Archival policy documented | Provisional retention defaults documented; legal approval and operational procedures pending | `documentation/data_classification.md` | ⚠️ Partial |
 | 5.6 | pg_partman integration ready | Not used; native PostgreSQL partitioning was selected instead | `database/partitioning_strategy.sql` | N/A |
 
-> **Note:** Companion partitions exist for controlled migration; no production-table data was moved or cut over. Retention and automatic partition maintenance are not configured.
+> **Note:** Companion partitions exist for controlled migration; no production-table data was moved or cut over. For a local-only rehearsal, reserve a 60-minute maintenance window and keep a verified rollback point; stop at 30 minutes if integrity checks are incomplete so rollback time remains. This is not a production cutover window. Retention and automatic partition maintenance are not configured.
 
 ---
 
