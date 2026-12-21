@@ -96,14 +96,14 @@ jobs:
         run: |
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
             SELECT count(*) as schema_count FROM information_schema.schemata
-            WHERE schema_name IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics');
+            WHERE schema_name IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions','notifications','analytics');
           "
 
       - name: Verify table count
         run: |
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
             SELECT count(*) as table_count FROM information_schema.tables
-            WHERE table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+            WHERE table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions','notifications','analytics')
             AND table_type = 'BASE TABLE';
           "
 
@@ -112,7 +112,7 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
             SELECT count(*) as fk_count FROM information_schema.table_constraints
             WHERE constraint_type = 'FOREIGN KEY'
-            AND table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics');
+            AND table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions','notifications','analytics');
           "
 
   seed-data:
@@ -159,8 +159,8 @@ jobs:
             UNION ALL SELECT 'skill', count(*) FROM master_data.skill
             UNION ALL SELECT 'industry', count(*) FROM master_data.industry
             UNION ALL SELECT 'language', count(*) FROM master_data.language
-            UNION ALL SELECT 'currency', count(*) FROM master_data.currency
-            UNION ALL SELECT 'application_status', count(*) FROM master_data.application_status
+            UNION ALL SELECT 'lookup_type', count(*) FROM master_data.lookup_type
+            UNION ALL SELECT 'lookup_value', count(*) FROM master_data.lookup_value
             UNION ALL SELECT 'organisation', count(*) FROM organisation.organisation
             UNION ALL SELECT 'user_account', count(*) FROM administration.user_account;
           "
@@ -199,7 +199,9 @@ jobs:
 
       - name: Run validation queries
         run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/00_complete_verification.sql -v ON_ERROR_STOP=1
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/01_validation_and_reporting.sql -v ON_ERROR_STOP=1
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/02_security_controls_verification.sql -v ON_ERROR_STOP=1
 
   cross-module-indexes:
     name: Cross-Module Indexes
@@ -240,7 +242,7 @@ jobs:
         run: |
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
             SELECT count(*) as index_count FROM pg_indexes
-            WHERE schemaname IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+            WHERE schemaname IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions','notifications','analytics')
             AND indexname NOT LIKE '%_pkey';
           "
 
@@ -253,8 +255,8 @@ jobs:
       - name: Verify required docs exist
         run: |
           REQUIRED_DOCS=(
-            "documentation/logical_design.md"
-            "documentation/physical_design.md"
+            "documentation/logical_database_design.md"
+            "documentation/physical_database_design.md"
             "documentation/schema_justification.md"
             "documentation/relationship_catalogue.md"
             "documentation/data_dictionary.md"
@@ -278,19 +280,19 @@ jobs:
       - name: Check diagram files
         run: |
           DIAGRAMS=(
-            "diagrams/overview.mmd"
-            "diagrams/master_data.mmd"
-            "diagrams/administration.mmd"
-            "diagrams/organisation.mmd"
-            "diagrams/profile.mmd"
-            "diagrams/jobs_applications.mmd"
-            "diagrams/gig_marketplace.mmd"
-            "diagrams/licences.mmd"
-            "diagrams/sourcing.mmd"
-            "diagrams/subscriptions_payments.mmd"
-            "diagrams/notifications.mmd"
-            "diagrams/analytics.mmd"
-            "diagrams/cross_module.mmd"
+            "diagrams/talentra_complete_erd.mmd"
+            "diagrams/cross_module_erd.mmd"
+            "diagrams/module_erds/01_master_data.mmd"
+            "diagrams/module_erds/02_administration.mmd"
+            "diagrams/module_erds/03_organisation.mmd"
+            "diagrams/module_erds/04_profile.mmd"
+            "diagrams/module_erds/05_jobs_applications.mmd"
+            "diagrams/module_erds/06_gig_marketplace.mmd"
+            "diagrams/module_erds/07_licences.mmd"
+            "diagrams/module_erds/08_sourcing.mmd"
+            "diagrams/module_erds/09_subscriptions.mmd"
+            "diagrams/module_erds/10_notifications.mmd"
+            "diagrams/module_erds/11_analytics.mmd"
           )
           for d in "${DIAGRAMS[@]}"; do
             if [ ! -f "$d" ]; then
@@ -326,6 +328,7 @@ jobs:
       - name: Check Python syntax
         run: |
           python3 -m py_compile scripts/generate_synthetic_data.py
+          python3 -m py_compile scripts/generate_synthetic_hiring_data.py
           python3 -m py_compile scripts/performance_validation.py
           python3 -m py_compile scripts/extrapolation_report.py
           python3 -m py_compile scripts/security_design_note.py
@@ -339,6 +342,58 @@ jobs:
               bash -n "$f" && echo "✅ $f" || exit 1
             fi
           done
+
+  synthetic-hiring-smoke:
+    name: Synthetic Hiring Data Smoke Test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: talentra_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U postgres -d talentra_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python database driver
+        run: pip install -q psycopg2-binary
+
+      - name: Install schema and generate synthetic candidates
+        run: |
+          export PGPASSWORD=postgres
+          export PGHOST=localhost PGPORT=5432 PGDATABASE=talentra_test PGUSER=postgres
+          psql -v ON_ERROR_STOP=1 -f database/install_talentra.sql
+          python3 scripts/generate_synthetic_data.py --users 10 --batch-size 10
+
+      - name: Generate hiring data twice to verify resume behavior
+        run: |
+          export PGPASSWORD=postgres
+          export PGHOST=localhost PGPORT=5432 PGDATABASE=talentra_test PGUSER=postgres
+          python3 scripts/generate_synthetic_hiring_data.py --jobs 2 --applications 10 --organisations 2 --batch-size 3
+          python3 scripts/generate_synthetic_hiring_data.py --jobs 2 --applications 10 --organisations 2 --batch-size 3
+          counts=$(psql -At -v ON_ERROR_STOP=1 -c "
+            SELECT
+              (SELECT count(*) FROM jobs_applications.job_posting
+               WHERE reference_code ~ '^SYNTH-JOB-[0-9]+$' AND deleted_at IS NULL)
+              || '|' ||
+              (SELECT count(*) FROM jobs_applications.application a
+               JOIN jobs_applications.job_posting jp ON jp.id = a.job_posting_id
+               WHERE jp.reference_code ~ '^SYNTH-JOB-[0-9]+$' AND a.deleted_at IS NULL);
+          ")
+          test "$counts" = "2|10"
 
   security-baseline:
     name: Security Baseline
@@ -376,10 +431,14 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
             SELECT schemaname, tablename, rowsecurity
             FROM pg_tables
-            WHERE schemaname IN ('administration','profile','jobs_applications','organisation','gig_marketplace','licences','sourcing','subscriptions_payments','notifications')
+            WHERE schemaname IN ('administration','profile','jobs_applications','organisation','gig_marketplace','licences','sourcing','subscriptions','notifications')
             AND rowsecurity = true
             ORDER BY schemaname, tablename;
           "
+
+      - name: Verify RLS isolation and partitioned audit immutability
+        run: |
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/02_security_controls_verification.sql -v ON_ERROR_STOP=1
 
       - name: Verify audit triggers exist
         run: |
@@ -443,7 +502,9 @@ jobs:
           echo "✅ Seed data loaded"
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f indexes/01_cross_module_indexes.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Cross-module indexes applied"
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/00_complete_verification.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/01_validation_and_reporting.sql -v ON_ERROR_STOP=1 -q
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/02_security_controls_verification.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Validation queries passed"
 
       - name: Generate test report
@@ -451,22 +512,22 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
             SELECT
               'Schemas' as metric, count(*) as value FROM information_schema.schemata
-              WHERE schema_name IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+              WHERE schema_name IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions','notifications','analytics')
             UNION ALL
             SELECT 'Tables', count(*) FROM information_schema.tables
-              WHERE table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+              WHERE table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions','notifications','analytics')
               AND table_type = 'BASE TABLE'
             UNION ALL
             SELECT 'Foreign Keys', count(*) FROM information_schema.table_constraints
               WHERE constraint_type = 'FOREIGN KEY'
-              AND table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+              AND table_schema IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions','notifications','analytics')
             UNION ALL
             SELECT 'Indexes', count(*) FROM pg_indexes
-              WHERE schemaname IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions_payments','notifications','analytics')
+              WHERE schemaname IN ('master_data','administration','organisation','profile','jobs_applications','gig_marketplace','licences','sourcing','subscriptions','notifications','analytics')
               AND indexname NOT LIKE '%_pkey'
             UNION ALL
             SELECT 'RLS Tables', count(*) FROM pg_tables
-              WHERE schemaname IN ('administration','profile','jobs_applications','organisation','gig_marketplace','licences','sourcing','subscriptions_payments','notifications')
+              WHERE schemaname IN ('administration','profile','jobs_applications','organisation','gig_marketplace','licences','sourcing','subscriptions','notifications')
               AND rowsecurity = true
             UNION ALL
             SELECT 'Audit Triggers', count(*) FROM information_schema.triggers

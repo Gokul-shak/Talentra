@@ -1,102 +1,58 @@
--- =============================================================================
--- Talentra — install_talentra.sql
--- Target RDBMS : PostgreSQL 19
--- Purpose      : Master installation script for Talentra database
--- Usage (psql) : psql -U postgres -d talentra -v ON_ERROR_STOP=1 -f database/install_talentra.sql
--- Usage (PgAdmin): This file documents the execution order.
---                Run each referenced file MANUALLY in PgAdmin Query Tool in the order below.
---                (PgAdmin does not support \i include directive)
--- Strategy     :
---   1. Create schemas, extensions, and shared functions.
---   2. Phase 1: Create all tables across all 11 modules in topological order.
---   3. Phase 2: Attach all constraints, cross-schema FKs, exclusion rules, and triggers.
---   4. Phase 3: Create all module indexes, views, and analytical materialized views.
---   5. Phase 4: Create cross-module composite indexes and load core seed data.
--- =============================================================================
+-- Talentra PostgreSQL installation entry point.
+-- Run from the repository root, connected to an already-created 'talentra' DB:
+--   psql -U postgres -d talentra -v ON_ERROR_STOP=1 -f database/install_talentra.sql
+--
+-- PgAdmin users should execute the referenced files manually in this order;
+-- psql meta-commands (\ir and \set) are not supported by PgAdmin.
 
--- This file serves as documentation for PgAdmin users.
--- Execute the following files IN ORDER in PgAdmin Query Tool (F5 or ▶ Execute):
+\set ON_ERROR_STOP on
 
--- ============================================================
--- STEP 0: Create Database (run while connected to 'postgres' DB)
--- ============================================================
--- database/01_create_database.sql
--- THEN: Switch connection to 'talentra' database
--- THEN: ALTER DATABASE talentra SET timezone TO 'UTC';
---       ALTER DATABASE talentra SET client_encoding TO 'UTF8';
+\ir 02_create_schemas.sql
+\ir 03_extensions.sql
+\ir 04_common_functions.sql
 
--- ============================================================
--- STEP 1: Core Setup (run connected to 'talentra' DB)
--- ============================================================
--- database/02_create_schemas.sql
--- database/03_extensions.sql
--- database/04_common_functions.sql
+-- Phase 1: module tables, in dependency order.
+\ir ../modules/master_data/01_tables.sql
+\ir ../modules/administration/01_tables.sql
+\ir ../modules/organisation/01_tables.sql
+\ir ../modules/profile/01_tables.sql
+\ir ../modules/jobs_applications/01_tables.sql
+\ir ../modules/gig_marketplace/01_tables.sql
+\ir ../modules/subscriptions_payments/01_tables.sql
+\ir ../modules/licences/01_tables.sql
+\ir ../modules/sourcing/01_tables.sql
+\ir ../modules/notifications/01_tables.sql
+\ir ../modules/analytics/01_tables.sql
 
--- ============================================================
--- STEP 2: Phase 1 - Module Tables (11 modules, dependency order)
--- ============================================================
--- modules/master_data/01_tables.sql
--- modules/administration/01_tables.sql
--- modules/organisation/01_tables.sql
--- modules/profile/01_tables.sql
--- modules/jobs_applications/01_tables.sql
--- modules/gig_marketplace/01_tables.sql
--- modules/subscriptions_payments/01_tables.sql
--- modules/licences/01_tables.sql
--- modules/sourcing/01_tables.sql
--- modules/notifications/01_tables.sql
--- modules/analytics/01_tables.sql
+-- Phase 2: constraints and triggers.
+\ir ../modules/master_data/02_constraints.sql
+\ir ../modules/administration/02_constraints.sql
+\ir ../modules/organisation/02_constraints.sql
+\ir ../modules/profile/02_constraints.sql
+\ir ../modules/jobs_applications/02_constraints.sql
+\ir ../modules/gig_marketplace/02_constraints.sql
+\ir ../modules/subscriptions_payments/02_constraints.sql
+\ir ../modules/licences/02_constraints.sql
+\ir ../modules/sourcing/02_constraints.sql
+\ir ../modules/notifications/02_constraints.sql
+\ir ../modules/analytics/02_constraints.sql
 
--- ============================================================
--- STEP 3: Phase 2 - Module Constraints & Triggers (11 modules)
--- ============================================================
--- modules/master_data/02_constraints.sql
--- modules/administration/02_constraints.sql
--- modules/organisation/02_constraints.sql
--- modules/profile/02_constraints.sql
--- modules/jobs_applications/02_constraints.sql
--- modules/gig_marketplace/02_constraints.sql
--- modules/subscriptions_payments/02_constraints.sql
--- modules/licences/02_constraints.sql
--- modules/sourcing/02_constraints.sql
--- modules/notifications/02_constraints.sql
--- modules/analytics/02_constraints.sql
+-- Phase 3: indexes, views, and cross-module indexes.
+\ir ../modules/master_data/03_indexes.sql
+\ir ../modules/administration/03_indexes.sql
+\ir ../modules/organisation/03_indexes.sql
+\ir ../modules/profile/03_indexes.sql
+\ir ../modules/jobs_applications/03_indexes.sql
+\ir ../modules/gig_marketplace/03_indexes.sql
+\ir ../modules/subscriptions_payments/03_indexes.sql
+\ir ../modules/licences/03_indexes.sql
+\ir ../modules/sourcing/03_indexes.sql
+\ir ../modules/notifications/03_indexes.sql
+\ir ../modules/analytics/03_indexes.sql
+\ir ../indexes/01_cross_module_indexes.sql
 
--- ============================================================
--- STEP 4: Phase 3 - Module Indexes & Views (11 modules)
--- ============================================================
--- modules/master_data/03_indexes.sql
--- modules/administration/03_indexes.sql
--- modules/organisation/03_indexes.sql
--- modules/profile/03_indexes.sql
--- modules/jobs_applications/03_indexes.sql
--- modules/gig_marketplace/03_indexes.sql
--- modules/subscriptions_payments/03_indexes.sql
--- modules/licences/03_indexes.sql
--- modules/sourcing/03_indexes.sql
--- modules/notifications/03_indexes.sql
--- modules/analytics/03_indexes.sql
--- indexes/01_cross_module_indexes.sql
-
--- ============================================================
--- STEP 5: Phase 4 - Seed Data
--- ============================================================
--- seed_data/01_seed_core.sql
-
--- ============================================================
--- OPTIONAL: Partitioning & Monitoring (Advanced)
--- ============================================================
--- database/partitioning_strategy.sql
--- database/monitoring_views.sql
-
--- ============================================================
--- VALIDATION: Health Checks
--- ============================================================
--- queries/01_validation_and_reporting.sql
--- queries/00_complete_verification.sql
-
--- ============================================================
--- Note: All module files (01_tables.sql, 02_constraints.sql, 03_indexes.sql)
--- are pure SQL and work directly in PgAdmin Query Tool.
--- No psql meta-commands (\i, \c, \set, \echo, \gexec) in module files.
--- =============================================================
+-- Phase 4: reference data and operational controls.
+\ir ../seed_data/01_seed_core.sql
+\ir partitioning_strategy.sql
+\ir monitoring_views.sql
+\ir rls_policies.sql

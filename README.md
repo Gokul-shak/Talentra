@@ -43,6 +43,38 @@ documentation/                  # Logical, physical, compliance & data dictionar
    psql -U postgres -d talentra -v ON_ERROR_STOP=1 -f database/install_talentra.sql
    ```
 
+## Synthetic Test Data
+
+The synthetic generator creates deterministic, non-personal test records without external datasets.
+Configure PostgreSQL authentication locally (for example, with
+`%APPDATA%\postgresql\pgpass.conf`); do not put database passwords in source files.
+
+```bash
+python -m pip install psycopg2-binary
+python scripts/generate_synthetic_data.py --users 1000000 --batch-size 100000 --reset
+```
+
+The default 1M run creates 1M synthetic user accounts, 1M candidate profiles, 23 skills,
+and approximately 3M candidate-skill links. The same batched process supports larger tests:
+
+```bash
+python scripts/generate_synthetic_data.py --users 10000000 --batch-size 100000
+```
+
+For hiring-flow scale tests, first generate enough synthetic candidates, then create
+100,000 jobs and 5,000,000 applications across 1,000 synthetic employers:
+
+```bash
+python scripts/generate_synthetic_hiring_data.py --jobs 100000 --applications 5000000 --organisations 1000 --batch-size 100000
+```
+
+The hiring-data generator resumes from existing synthetic job/application records.
+Its `--reset` option deletes jobs with the reserved `SYNTH-JOB-` reference prefix
+and their applications; employer and taxonomy reference records are retained.
+
+Do not use synthetic emails or names as real PII. The candidate generator's `--reset`
+removes only records matching `synthetic.candidate.*@example.test`.
+
 ## Documentation Deliverables
 
 - [Logical Database Design](documentation/logical_database_design.md)
@@ -55,17 +87,26 @@ documentation/                  # Logical, physical, compliance & data dictionar
 - [Database Standards Compliance](documentation/database_standards_compliance.md)
 - [Diagram Conversion Guide](documentation/diagram_conversion_guide.md)
 - [Competitive Benchmark](documentation/competitive_benchmark.md)
+- [Verified Performance and Scale Report](documentation/performance_report.md)
 - [Rule Compliance Table (10 Rule Groups)](documentation/rule_compliance_table.md)
 
 ## Gate 2 Deliverables (Performance, Security, Operations)
 
-- [Performance Validation Script](scripts/performance_validation.py) — 12 canonical queries, p50/p95/p99 at 1M/100K/5M
+- [Performance Validation Script](scripts/performance_validation.py) — schema-aligned operational benchmark queries with p50/p95/p99
 - [Extrapolation Report](scripts/extrapolation_report.py) — 10M/100M projection, bottleneck identification
 - [Security Design Note](scripts/security_design_note.py) — PII per module, STRIDE threat model, audit tests
-- [Backup/Restore Test](scripts/backup_restore_test.py) — Full, logical, PITR with RTO measurement
-- [Synthetic Data Generator](scripts/generate_synthetic_data.py) — 1M candidates, 100K jobs, 5M apps with quality issues
-- [Partitioning Strategy](database/partitioning_strategy.sql) — pg_partman config for audit_log, wallet_ledger, fact tables, hash partitions
+- [Backup/Restore Test](scripts/backup_restore_test.py) — backup checks; physical restore and PITR are reported as skipped until actually exercised
+- [Synthetic Data Generator](scripts/generate_synthetic_data.py) — resumable, batched user/candidate/skill data generation (supports 10M)
+- [Synthetic Hiring Data Generator](scripts/generate_synthetic_hiring_data.py) — resumable 100K-job/5M-application workload
+- [Partitioning Strategy](database/partitioning_strategy.sql) — native range/hash partition companions for audit, wallet ledger, candidates, and applications
+- [RLS Policies](database/rls_policies.sql) — row-level controls for user, candidate, application, wallet, and audit data
+- [RLS/Append-only Verification](queries/02_security_controls_verification.sql) — integration checks for candidate isolation and partitioned audit immutability
 - [Monitoring Views](database/monitoring_views.sql) — System health, table bloat, index usage, business metrics, wallet integrity
+
+The RLS policies expect authenticated middleware to set transaction-local
+`talentra.app_user_id`, `talentra.app_persona`, and (where applicable)
+`talentra.app_organisation_id`. Keep database credentials private to the service;
+these custom settings are not an authentication mechanism for untrusted direct clients.
 
 ## Generated PDF Diagrams
 

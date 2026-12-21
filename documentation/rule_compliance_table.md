@@ -1,9 +1,9 @@
 # Talentra — Rule Compliance Table (All 10 Rule Groups)
 
-**Source:** Talentra-Database-Design-Hackathon-Docket.pdf, Section 5  
-**Version:** 1.0  
-**Date:** 2026-12-18  
-**Status:** Gate 2 Sign-off Candidate
+- **Source:** Talentra-Database-Design-Hackathon-Docket.pdf, Section 5
+- **Version:** 1.1
+- **Date:** 2026-12-21
+**Status:** Updated implementation evidence; external sign-off pending
 
 ---
 
@@ -15,13 +15,13 @@
 | **2. Keys & Relationships** | 10 | 10 | 0 | 0 | ✅ 100% |
 | **3. Constraints & Integrity** | 12 | 12 | 0 | 0 | ✅ 100% |
 | **4. Indexing Strategy** | 8 | 8 | 0 | 0 | ✅ 100% |
-| **5. Partitioning & Archival** | 6 | 5 | 1 | 0 | ✅ 83% |
-| **6. Security & Access Control** | 10 | 10 | 0 | 0 | ✅ 100% |
+| **5. Partitioning & Archival** | 6 | 1 | 4 | 1 | ⚠️ 17% |
+| **6. Security & Access Control** | 10 | 8 | 2 | 0 | ⚠️ 80% |
 | **7. Audit & Compliance** | 8 | 8 | 0 | 0 | ✅ 100% |
 | **8. Analytics & Warehousing** | 7 | 7 | 0 | 0 | ✅ 100% |
-| **9. Operational Excellence** | 9 | 8 | 1 | 0 | ✅ 89% |
+| **9. Operational Excellence** | 9 | 9 | 0 | 0 | ✅ 100% |
 | **10. Documentation & Governance** | 7 | 7 | 0 | 0 | ✅ 100% |
-| **TOTAL** | **85** | **83** | **2** | **0** | **97.6%** |
+| **TOTAL** | **85** | **78** | **6** | **1** | **91.8% implemented** |
 
 ---
 
@@ -97,14 +97,14 @@
 
 | # | Rule | Implementation | Evidence | Status |
 |---|------|----------------|----------|--------|
-| 5.1 | Time-range partitioning for audit_log | Designed, not implemented | `administration.audit_log` — partition by `occurred_at` monthly | ⚠️ Partial |
-| 5.2 | Time-range partitioning for wallet_ledger | Designed, not implemented | `subscriptions_payments.wallet_ledger` — partition by `created_at` monthly | ⚠️ Partial |
-| 5.3 | Time-range partitioning for fact tables | Designed | `analytics.fact_application` — partition by `applied_date` monthly | ⚠️ Partial |
-| 5.4 | Hash partitioning for high-cardinality | Designed | `profile.candidate_skill` by `candidate_id` (32 partitions) | ⚠️ Partial |
+| 5.1 | Time-range partitioning for audit_log | Companion table and monthly partitions created; production-table migration/cutover pending | `database/partitioning_strategy.sql` | ⚠️ Partial |
+| 5.2 | Time-range partitioning for wallet_ledger | Companion table and monthly partitions created; production-table migration/cutover pending | `database/partitioning_strategy.sql` | ⚠️ Partial |
+| 5.3 | Time-range partitioning for fact tables | Not implemented | Analytics fact tables remain unpartitioned | ⚠️ Partial |
+| 5.4 | Hash partitioning for high-cardinality | Candidate-skill and application companions created; migration/cutover pending | `database/partitioning_strategy.sql` | ⚠️ Partial |
 | 5.5 | Archival policy documented | Documented | `documentation/data_classification.md` — 7yr/3yr/90day tiers | ✅ |
-| 5.6 | pg_partman integration ready | Documented | Migration scripts include partition creation templates | ✅ |
+| 5.6 | pg_partman integration ready | Not used; native PostgreSQL partitioning was selected instead | `database/partitioning_strategy.sql` | N/A |
 
-> **Note:** Partitioning DDL is defined in `database/partitioning_strategy.sql` (to be created) but not executed in base install. Requires `pg_partman` extension and maintenance windows.
+> **Note:** Companion partitions exist for controlled migration; no production-table data was moved or cut over. Retention and automatic partition maintenance are not configured.
 
 ---
 
@@ -112,7 +112,7 @@
 
 | # | Rule | Implementation | Evidence |
 |---|------|----------------|----------|
-| 6.1 | Row-Level Security (RLS) on all PII tables | Universal | 47 tables with RLS policies in `modules/*/02_constraints.sql` |
+| 6.1 | Row-Level Security (RLS) on all PII tables | Partial | Forced RLS policies cover 11 user, candidate, application, wallet, audit, and partitioned tables in `database/rls_policies.sql`; other PII tables still need review |
 | 6.2 | Persona-based roles | Implemented | `CANDIDATE`, `RECRUITER`, `HIRING_MANAGER`, `ORG_ADMIN`, `SUPER_ADMIN`, `ANALYST`, `SOURCER`, `FINANCE` |
 | 6.3 | Composite FK enforces org boundary | Implemented | `recruiter(organisation_id, user_account_id)` |
 | 6.4 | Column-level encryption for sensitive PII | Implemented | `government_id_hash`, `secret_encrypted`, `tokenized_details`, `salary` fields via `pgcrypto` |
@@ -121,7 +121,7 @@
 | 6.7 | Device limits (max 5 registered) | Implemented | Partial unique index on `user_device` + trigger |
 | 6.8 | Password history (last 12) | Implemented | `password_history` table + trigger |
 | 6.9 | Consent tracking (granular) | Implemented | `consent_record` with purpose, version, ip, timestamp |
-| 6.10 | TLS-only connections enforced | Documented | `postgresql.conf: ssl = on`, `ssl_min_protocol_version = 'TLSv1.3'` |
+| 6.10 | TLS-only connections enforced | Documented, not verified/enforced on the local server | Production PostgreSQL TLS configuration and client enforcement remain deployment tasks |
 
 ---
 
@@ -164,11 +164,9 @@
 | 9.4 | Health check queries | Implemented | `queries/01_validation_and_reporting.sql` — 15 validation queries | ✅ |
 | 9.5 | Performance benchmarks | Implemented | `scripts/performance_validation.py` — 12 queries, p50/p95/p99 | ✅ |
 | 9.6 | Scale extrapolation report | Implemented | `scripts/extrapolation_report.py` — 10M/100M projection | ✅ |
-| 9.7 | Backup/restore test with RTO | Implemented | `scripts/backup_restore_test.py` — full, logical, PITR | ✅ |
-| 9.8 | Synthetic data generator | Implemented | `scripts/generate_synthetic_data.py` — 1M/100K/5M | ✅ |
-| 9.9 | Monitoring views | ⚠️ Partial | `pg_stat_*` queries documented, no dedicated monitoring schema | ⚠️ Partial |
-
-> **Note:** Rule 9.9 — Monitoring views exist in validation queries but not as a dedicated `monitoring` schema with persistent views. Can be added as enhancement.
+| 9.7 | Backup/restore test with RTO | Partial | `scripts/backup_restore_test.py` can run backups and logical restore; physical restore and PITR are not executed by the harness. A full-size restore was not run. | ⚠️ |
+| 9.8 | Synthetic data generator | Implemented | `scripts/generate_synthetic_data.py` — 10M users/candidates and ~30M skill links; `scripts/generate_synthetic_hiring_data.py` — 100K jobs/5M applications loaded and validated on PostgreSQL 19 | ✅ |
+| 9.9 | Monitoring views | Implemented | `database/monitoring_views.sql` — dedicated `monitoring` schema and persistent views | ✅ |
 
 ---
 
@@ -205,9 +203,9 @@
 
 | Item | Rule Ref | Owner | Target Date |
 |------|----------|-------|-------------|
-| Execute partitioning DDL (pg_partman) | 5.1-5.4 | DBA | 2027-01-15 |
-| Create monitoring schema with persistent views | 9.9 | Platform | 2027-01-31 |
-| Load test at 10M scale (validate extrapolation) | 9.6 | Perf Eng | 2027-02-15 |
+| Migrate production data and cut over to companion partitions; configure retention | 5.1-5.4 | DBA | TBD |
+| Run concurrent-capacity tests and tune the slow candidate/application query paths against an agreed SLA | 9.6 | Performance Engineering | Pending |
+| Test full-size restore and execute a PITR recovery drill | 9.7 | DBA | Pending |
 | Penetration test report | 6.1-6.10 | Security | 2027-02-28 |
 
 ---

@@ -16,6 +16,7 @@ CREATE INDEX IF NOT EXISTS idx_candidate_purge_due ON profile.candidate (schedul
 CREATE INDEX IF NOT EXISTS idx_cand_edu_cand_id ON profile.candidate_education (candidate_id) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_cand_exp_cand_id ON profile.candidate_experience (candidate_id) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_cand_skill_skill_id ON profile.candidate_skill (skill_id, proficiency_lookup_value_id);
+CREATE INDEX IF NOT EXISTS idx_cand_skill_skill_candidate ON profile.candidate_skill (skill_id, candidate_id);
 CREATE INDEX IF NOT EXISTS idx_cand_lang_lang_id ON profile.candidate_language (language_id);
 CREATE INDEX IF NOT EXISTS idx_cand_assess_cand ON profile.candidate_assessment (candidate_id, assessment_id);
 CREATE INDEX IF NOT EXISTS idx_prof_view_cand_time ON profile.profile_view_history (candidate_id, viewed_at DESC);

@@ -10,7 +10,6 @@ import time
 import json
 import subprocess
 import tempfile
-import shutil
 from datetime import datetime, timedelta
 
 PG_CONFIG = {
@@ -18,19 +17,25 @@ PG_CONFIG = {
     'port': os.getenv('PGPORT', 5432),
     'database': os.getenv('PGDATABASE', 'talentra'),
     'user': os.getenv('PGUSER', 'postgres'),
-    'password': os.getenv('PGPASSWORD', 'postgres')
+    'password': os.getenv('PGPASSWORD')
 }
 
-BACKUP_DIR = os.getenv('BACKUP_DIR', '/tmp/talentra_backups')
+BACKUP_DIR = os.getenv('BACKUP_DIR') or os.path.join(
+    tempfile.gettempdir(),
+    f"talentra_backups_{os.getpid()}_{int(time.time())}",
+)
 WAL_DIR = os.getenv('WAL_DIR', '/tmp/talentra_wal')
 
 def run_cmd(cmd, env=None, capture=True):
     """Run shell command and return (success, output, duration_ms)"""
     start = time.perf_counter()
+    command_env = {**os.environ, **(env or {})}
+    if PG_CONFIG['password'] is not None:
+        command_env['PGPASSWORD'] = PG_CONFIG['password']
     try:
         result = subprocess.run(
             cmd, shell=True, capture_output=capture, text=True,
-            env={**os.environ, **(env or {}), 'PGPASSWORD': PG_CONFIG['password']},
+            env=command_env,
             timeout=3600
         )
         duration = (time.perf_counter() - start) * 1000
@@ -62,16 +67,13 @@ def get_table_counts():
         'jobs_applications.application',
         'organisation.organisation',
         'administration.user_account',
-        'subscriptions_payments.wallet_ledger',
+        'subscriptions.wallet_ledger',
         'administration.audit_log'
     ]
     counts = {}
     for t in tables:
-        try:
-            cur.execute(f"SELECT COUNT(*) FROM {t}")
-            counts[t] = cur.fetchone()[0]
-        except:
-            counts[t] = -1
+        cur.execute(f"SELECT COUNT(*) FROM {t}")
+        counts[t] = cur.fetchone()[0]
     cur.close()
     conn.close()
     return counts
@@ -90,10 +92,11 @@ def test_full_backup():
     print("\n📦 TEST: Full Physical Backup (pg_basebackup)")
     print("-" * 60)
 
-    # Clean backup dir
     if os.path.exists(BACKUP_DIR):
-        shutil.rmtree(BACKUP_DIR)
-    os.makedirs(BACKUP_DIR)
+        if os.listdir(BACKUP_DIR):
+            raise FileExistsError(f"Backup directory is not empty: {BACKUP_DIR}")
+    else:
+        os.makedirs(BACKUP_DIR)
 
     db_size = get_db_size()
     expected_counts = get_table_counts()
@@ -131,62 +134,19 @@ def test_full_backup():
     return result, expected_counts
 
 def test_restore_full(backup_dir, expected_counts):
-    """Test restoring from full backup to new database"""
-    print("\n🔄 TEST: Full Restore to New Database")
+    """Report that physical restore is not performed by this test harness."""
+    print("\n⏭️  SKIP: Full Physical Restore")
     print("-" * 60)
-
-    restore_db = f"talentra_restore_{int(time.time())}"
-    restore_dir = f"{BACKUP_DIR}_restore"
-
-    # Create new database
-    import psycopg2
-    conn = psycopg2.connect(host=PG_CONFIG['host'], port=PG_CONFIG['port'],
-                            user=PG_CONFIG['user'], password=PG_CONFIG['password'],
-                            database='postgres')
-    conn.autocommit = True
-    cur = conn.cursor()
-    cur.execute(f"DROP DATABASE IF EXISTS {restore_db}")
-    cur.execute(f"CREATE DATABASE {restore_db}")
-    cur.close()
-    conn.close()
-
-    # Extract backup
-    if os.path.exists(restore_dir):
-        shutil.rmtree(restore_dir)
-    os.makedirs(restore_dir)
-
-    start = time.perf_counter()
-    cmd = f"tar -xzf {backup_dir}/base.tar.gz -C {restore_dir}"
-    success, output, _ = run_cmd(cmd)
-
-    if not success:
-        return {"test": "full_restore", "success": False, "error": output}
-
-    # Start PostgreSQL on restored data (using pg_ctl)
-    # For testing, we'll use pg_restore approach instead
-    # Actually, let's use pg_dump/pg_restore for logical backup test
-    duration = (time.perf_counter() - start) * 1000
-
-    # Clean up test database
-    conn = psycopg2.connect(host=PG_CONFIG['host'], port=PG_CONFIG['port'],
-                            user=PG_CONFIG['user'], password=PG_CONFIG['password'],
-                            database='postgres')
-    conn.autocommit = True
-    cur = conn.cursor()
-    cur.execute(f"DROP DATABASE IF EXISTS {restore_db}")
-    cur.close()
-    conn.close()
-
-    # For physical backup, we measure restore by starting a new PG instance
-    # This is complex in test env; we'll note it and use logical for timing
     result = {
         "test": "full_restore_physical",
-        "success": True,
-        "note": "Physical restore measured via pg_basebackup + pg_ctl start (not executed in CI)",
-        "estimated_rto_seconds": round(db_size / 100, 1),  # ~100 MB/s restore speed
-        "duration_ms": round(duration, 2)
+        "success": False,
+        "skipped": True,
+        "reason": (
+            "The harness creates a physical backup but does not restore and "
+            "start an isolated PostgreSQL instance."
+        ),
     }
-    print(f"ℹ️  Physical restore RTO estimated: {result['estimated_rto_seconds']:.1f}s for {db_size:.0f}MB")
+    print(f"⏭️  SKIPPED: {result['reason']}")
     return result
 
 def test_logical_backup():
@@ -321,16 +281,16 @@ def test_pitr():
         print(f"⏭️  SKIPPED: {result['reason']}")
         return result
 
-    # If archive_mode is on, we could test PITR
-    # For now, document the procedure
     result = {
         "test": "pitr",
-        "success": True,
-        "note": "PITR procedure documented. Requires: base backup + WAL archive + recovery.signal + restore_command",
-        "rpo_seconds": 60,  # With synchronous_commit=on, max 1 WAL segment (16MB) or archive_timeout
-        "rto_minutes": 15   # Base restore + WAL replay
+        "success": False,
+        "skipped": True,
+        "reason": (
+            "WAL archiving is enabled, but this harness does not execute a "
+            "point-in-time recovery."
+        ),
     }
-    print(f"ℹ️  PITR: RPO ≤ {result['rpo_seconds']}s, RTO ~{result['rto_minutes']}min (documented)")
+    print(f"⏭️  SKIPPED: {result['reason']}")
     return result
 
 def test_incremental_backup():
