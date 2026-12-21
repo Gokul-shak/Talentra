@@ -47,7 +47,12 @@ jobs:
                       with open(path) as fp:
                           content = fp.read()
                           # Check for camelCase table names
-                          tables = re.findall(r'CREATE TABLE\s+(\w+)', content, re.IGNORECASE)
+                          tables = re.findall(
+                              r'CREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?'
+                              r'(?:(?:[A-Za-z_][A-Za-z_0-9]*)\.)?"?([A-Za-z_][A-Za-z_0-9]*)"?',
+                              content,
+                              re.IGNORECASE,
+                          )
                           for t in tables:
                               if not re.match(r'^[a-z_]+$', t):
                                   errors.append(f"{path}: Table '{t}' not snake_case")
