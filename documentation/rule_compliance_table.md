@@ -101,7 +101,7 @@
 | 5.2 | Time-range partitioning for wallet_ledger | Companion table and monthly partitions created; production-table migration/cutover pending | `database/partitioning_strategy.sql` | ⚠️ Partial |
 | 5.3 | Time-range partitioning for fact tables | Not implemented | Analytics fact tables remain unpartitioned | ⚠️ Partial |
 | 5.4 | Hash partitioning for high-cardinality | Candidate-skill and application companions created; migration/cutover pending | `database/partitioning_strategy.sql` | ⚠️ Partial |
-| 5.5 | Archival policy documented | Documented | `documentation/data_classification.md` — 7yr/3yr/90day tiers | ✅ |
+| 5.5 | Archival policy documented | Provisional retention defaults documented; legal approval and operational procedures pending | `documentation/data_classification.md` | ⚠️ Partial |
 | 5.6 | pg_partman integration ready | Not used; native PostgreSQL partitioning was selected instead | `database/partitioning_strategy.sql` | N/A |
 
 > **Note:** Companion partitions exist for controlled migration; no production-table data was moved or cut over. Retention and automatic partition maintenance are not configured.
@@ -134,7 +134,7 @@
 | 7.3 | Wallet ledger immutable | Implemented | `subscriptions_payments.wallet_ledger` — no UPDATE/DELETE, RLS + trigger |
 | 7.4 | Soft delete pattern (deleted_at) | Universal | All 118 tables have `deleted_at timestamptz` |
 | 7.5 | Data classification tags | Documented | `documentation/data_classification.md` — PII, Financial, Public, Internal |
-| 7.6 | Retention policies per table | Documented | `data_classification.md` — 7yr, 3yr, 90day, indefinite |
+| 7.6 | Retention policies per table | Provisional category-level defaults only; exhaustive table mapping, approval, and enforcement pending | `data_classification.md` |
 | 7.7 | Right to erasure (GDPR) supported | Implemented | Anonymization function + `candidate_anonymized_view` |
 | 7.8 | Data portability export | Implemented | `profile.export_candidate_data(user_account_id)` function |
 

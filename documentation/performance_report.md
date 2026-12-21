@@ -63,8 +63,8 @@ sequential iterations per query from one client:
 Candidate-skill aggregation is the main measured bottleneck (p95 7.66 s);
 active-candidate and application counts are also relatively expensive. The
 candidate-only baseline was faster, so these query paths need review against a
-defined latency target before production sizing. These single-client timings
-are not a concurrent load test.
+production latency target before production sizing. These single-client
+timings are not a concurrent load test.
 
 An exploratory, session-only parallelism check of the exact candidate-skill
 aggregate measured 8.39 s with 2 workers, 4.86 s with 4, and 3.55 s with 6.
@@ -82,6 +82,12 @@ medians of 9.79 s and 9.38 s, respectively, and p95 values of 12.49 s and
 observations, p95 is effectively the maximum. This small database-only test
 does not represent application traffic or establish an SLA, but provides no
 basis for increasing the current parallel-worker setting.
+
+For local regression checks, use a provisional budget of p95 <=13 s for this
+read-only candidate-skill aggregate at four concurrent clients. All three
+tested worker settings met that budget (p95 11.88 s, 12.49 s, and 12.76 s).
+This smoke-test threshold is specific to the synthetic workload and local
+machine; it is not a user-facing or production SLA.
 
 The audit and wallet tables had no representative synthetic volume, and the
 monthly funnel materialized view was not refreshed after the hiring load; those
@@ -104,8 +110,9 @@ accounts and associated candidate profiles/skills.
 
 - The load validates 10M stored users/candidates; it does not prove a specific
   10M-user production SLA or support for 10M concurrent users.
-- No concurrent client, connection-pool, sustained-write, failover, or
-  multi-region test was performed.
+- Only the bounded four-client, read-only aggregate check above was performed.
+  Representative mixed-workload, connection-pool, sustained-write, failover,
+  and multi-region tests remain outstanding.
 - The 100K-job/5M-application workload is loaded and measured sequentially;
   concurrent capacity and sustained write performance remain untested.
 - Audit/wallet volume and a refreshed analytics funnel need representative

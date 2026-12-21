@@ -47,4 +47,23 @@
 | `notifications.notification_delivery` | `title`, `body`, `payload_json` | **Personal** | Recipient-scoped delivery log |
 | `notifications.support_ticket` | `description`, `resolution_summary` | **Personal** | Reporter and assigned admin scoped |
 
-> **Complete Column-Level Classification:** Every single column across all 118 tables is individually classified (`Public`, `Internal`, `Personal`, `Sensitive`) in [data_dictionary.md](file:///c:/Users/dhanu/OneDrive/Documents/tgl/Talentra/Talentra/documentation/data_dictionary.md).
+> **Complete Column-Level Classification:** Every single column across all 118 tables is individually classified (`Public`, `Internal`, `Personal`, `Sensitive`) in [data_dictionary.md](data_dictionary.md).
+
+## 4. Provisional Retention Defaults
+
+The following defaults are selected for local planning only. They are not legal
+advice, have not been approved for a jurisdiction, and are not implemented as
+automatic deletion jobs. Do not apply them to production data until legal and
+product owners approve the schedule. A legal hold or statutory requirement
+takes precedence; retain only the minimum fields needed for that purpose.
+
+| Data set | Provisional retention |
+|---|---|
+| Invoices, payment orders, wallet ledger, and payout evidence | 7 years after transaction close, subject to statutory requirements |
+| Audit log, login history, and consent evidence | 3 years after the last relevant event or processing activity |
+| Expired sessions, notification delivery records, and system error logs | 90 days after expiry or creation |
+| Candidate profiles, resumes, and applications | While the account or application remains active; after a verified erasure request, delete or anonymise within 90 days, except records that must be retained under an approved legal hold or statutory requirement |
+
+No personal data has a default indefinite retention period. These defaults need
+table-by-table mapping, legal review, and tested purge/archival procedures
+before they can be considered an operational policy.

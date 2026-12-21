@@ -190,7 +190,7 @@
           </tbody>
         </table>
       </div>
-      <p class="footnote">Diagnostic only: database-only workload, warm local cache, no application traffic. The results do not justify changing persistent PostgreSQL settings.</p>
+      <p class="footnote">Diagnostic only: database-only workload, warm local cache, no application traffic. The provisional local regression budget is p95 <= 13,000 ms for this exact test; all tested settings pass. This is not a user-facing or production SLA, and the results do not justify changing persistent PostgreSQL settings.</p>
     </section>
 
     <p class="source">Last measured: 2026-12-21 · Host: PostgreSQL 19.0, Windows x86_64, 15.8 GiB RAM · <a href="performance_report.md">Full methodology, limits, and reproducibility instructions</a></p>
