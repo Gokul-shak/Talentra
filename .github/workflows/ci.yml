@@ -68,12 +68,12 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: ${{ env.PG_DATABASE }}
-          POSTGRES_USER: ${{ env.PG_USER }}
-          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+          POSTGRES_DB: talentra_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
         options: >-
-          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-cmd="pg_isready -U postgres -d talentra_test"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
@@ -122,12 +122,12 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: ${{ env.PG_DATABASE }}
-          POSTGRES_USER: ${{ env.PG_USER }}
-          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+          POSTGRES_DB: talentra_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
         options: >-
-          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-cmd="pg_isready -U postgres -d talentra_test"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
@@ -172,12 +172,12 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: ${{ env.PG_DATABASE }}
-          POSTGRES_USER: ${{ env.PG_USER }}
-          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+          POSTGRES_DB: talentra_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
         options: >-
-          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-cmd="pg_isready -U postgres -d talentra_test"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
@@ -210,12 +210,12 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: ${{ env.PG_DATABASE }}
-          POSTGRES_USER: ${{ env.PG_USER }}
-          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+          POSTGRES_DB: talentra_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
         options: >-
-          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-cmd="pg_isready -U postgres -d talentra_test"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
@@ -403,12 +403,12 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: ${{ env.PG_DATABASE }}
-          POSTGRES_USER: ${{ env.PG_USER }}
-          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+          POSTGRES_DB: talentra_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
         options: >-
-          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-cmd="pg_isready -U postgres -d talentra_test"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
@@ -474,12 +474,12 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_DB: ${{ env.PG_DATABASE }}
-          POSTGRES_USER: ${{ env.PG_USER }}
-          POSTGRES_PASSWORD: ${{ env.PG_PASSWORD }}
+          POSTGRES_DB: talentra_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
         options: >-
-          --health-cmd="pg_isready -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }}"
+          --health-cmd="pg_isready -U postgres -d talentra_test"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
