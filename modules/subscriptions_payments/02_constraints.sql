@@ -90,3 +90,11 @@ CREATE OR REPLACE TRIGGER trg_prof_dl_updated_at BEFORE UPDATE ON subscriptions.
 CREATE OR REPLACE TRIGGER trg_wallet_ledger_append_only
     BEFORE UPDATE OR DELETE ON subscriptions.wallet_ledger
     FOR EACH ROW EXECUTE FUNCTION public.fn_prevent_append_only_mutation();
+
+-- Append-only profile download history (docket rule group 10). Direct changes are refused;
+-- foreign-key actions (depth > 0), such as clearing a deleted resume, still work. A candidate
+-- with download history cannot be deleted: fk_prof_dl_cand is ON DELETE RESTRICT.
+CREATE OR REPLACE TRIGGER trg_prof_dl_append_only
+    BEFORE UPDATE OR DELETE ON subscriptions.profile_download_history
+    FOR EACH ROW WHEN (pg_trigger_depth() = 0)
+    EXECUTE FUNCTION public.fn_prevent_append_only_mutation();

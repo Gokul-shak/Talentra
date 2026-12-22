@@ -385,6 +385,10 @@ def ensure_employers(cur, organisation_count, industry_ids):
 
 
 def reset_synthetic_hiring_data(cur):
+    # See reset_synthetic_data: bulk synthetic cleanup is not audited.
+    cur.execute(
+        "ALTER TABLE jobs_applications.application DISABLE TRIGGER trg_audit_row_change"
+    )
     cur.execute(
         """
         DELETE FROM jobs_applications.application a
@@ -394,6 +398,9 @@ def reset_synthetic_hiring_data(cur):
         """
     )
     deleted_applications = cur.rowcount
+    cur.execute(
+        "ALTER TABLE jobs_applications.application ENABLE TRIGGER trg_audit_row_change"
+    )
 
     cur.execute(
         """
@@ -579,15 +586,19 @@ def create_application_maps(cur, job_count, application_count):
     cur.execute("SELECT count(*) FROM synthetic_job_map")
     mapped_job_count = cur.fetchone()[0]
 
-    if candidate_count < application_count:
+    # Candidates are reused across jobs. Applications to one job are consecutive,
+    # so pairs stay unique while each job has no more applicants than candidates.
+    applicants_per_job = -(-application_count // job_count)
+    if candidate_count < applicants_per_job:
         raise RuntimeError(
-            f"Need {application_count:,} synthetic candidates for applications; "
-            f"found {candidate_count:,}"
+            f"Need at least {applicants_per_job:,} synthetic candidates "
+            f"(applications per job); found {candidate_count:,}"
         )
     if mapped_job_count != job_count:
         raise RuntimeError(
             f"Need {job_count:,} synthetic jobs for applications; found {mapped_job_count:,}"
         )
+    return candidate_count
 
 
 def existing_application_count(cur):
@@ -609,6 +620,7 @@ def generate_application_batch(
     last_application,
     job_count,
     application_count,
+    candidate_count,
     source_id,
     status_ids,
 ):
@@ -620,7 +632,8 @@ def generate_application_batch(
                 %s::bigint AS source_id,
                 %s::bigint[] AS status_ids,
                 %s::bigint AS application_count,
-                %s::bigint AS job_count
+                %s::bigint AS job_count,
+                %s::bigint AS candidate_count
         )
         INSERT INTO jobs_applications.application
             (job_posting_id, candidate_id,
@@ -647,7 +660,7 @@ def generate_application_batch(
         FROM generate_series(%s, %s) AS numbers(n)
         CROSS JOIN params
         JOIN synthetic_candidate_map candidates
-          ON candidates.ordinal = numbers.n - 1
+          ON candidates.ordinal = (numbers.n - 1) %% params.candidate_count
         JOIN synthetic_job_map jobs
           ON jobs.ordinal = floor(
               (numbers.n - 1)::numeric
@@ -663,6 +676,7 @@ def generate_application_batch(
             status_ids,
             application_count,
             job_count,
+            candidate_count,
             first_application,
             last_application,
         ),
@@ -771,7 +785,9 @@ def main():
                 lookup_id(cur, "APPLICATION_STATUS", code)
                 for code, _ in LOOKUP_TYPES[-1][2]
             ]
-            create_application_maps(cur, args.jobs, args.applications)
+            candidate_count = create_application_maps(
+                cur, args.jobs, args.applications
+            )
             conn.commit()
 
             generated_applications = existing_application_count(cur)
@@ -797,6 +813,7 @@ def main():
                     last_application,
                     args.jobs,
                     args.applications,
+                    candidate_count,
                     source_id,
                     status_ids,
                 )

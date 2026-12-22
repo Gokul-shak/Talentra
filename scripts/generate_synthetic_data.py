@@ -154,8 +154,13 @@ def ensure_synthetic_skills(cur):
 
 
 def reset_synthetic_data(cur):
+    # Bulk removal of synthetic rows is not a business action. Disabling the
+    # audit triggers needs table ownership and is undone if the reset rolls back.
     cur.execute(
         """
+        ALTER TABLE profile.candidate DISABLE TRIGGER trg_audit_row_change;
+        ALTER TABLE administration.user_account DISABLE TRIGGER trg_audit_row_change;
+
         DELETE FROM profile.candidate_skill
         WHERE candidate_id IN (
             SELECT c.id
@@ -173,6 +178,9 @@ def reset_synthetic_data(cur):
 
         DELETE FROM administration.user_account
         WHERE email LIKE 'synthetic.candidate.%@example.test';
+
+        ALTER TABLE profile.candidate ENABLE TRIGGER trg_audit_row_change;
+        ALTER TABLE administration.user_account ENABLE TRIGGER trg_audit_row_change;
         """
     )
 

@@ -1,3 +1,5 @@
+SET client_encoding = 'UTF8';
+
 -- =============================================================================
 -- Talentra — Core Reference Seed Data (Idempotent)
 -- Location: seed_data/01_seed_core.sql

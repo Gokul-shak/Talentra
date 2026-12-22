@@ -188,3 +188,10 @@ CREATE OR REPLACE TRIGGER trg_cand_act_updated_at BEFORE UPDATE ON profile.candi
 CREATE OR REPLACE TRIGGER trg_cand_bookmark_updated_at BEFORE UPDATE ON profile.candidate_bookmark FOR EACH ROW EXECUTE FUNCTION public.fn_set_updated_at();
 CREATE OR REPLACE TRIGGER trg_prof_shortlist_updated_at BEFORE UPDATE ON profile.profile_shortlist FOR EACH ROW EXECUTE FUNCTION public.fn_set_updated_at();
 CREATE OR REPLACE TRIGGER trg_cand_referral_updated_at BEFORE UPDATE ON profile.candidate_referral FOR EACH ROW EXECUTE FUNCTION public.fn_set_updated_at();
+
+-- Append-only profile view history (docket rule group 10). Direct changes are refused;
+-- foreign-key actions (depth > 0), such as erasing a candidate, still work.
+CREATE OR REPLACE TRIGGER trg_prof_view_append_only
+    BEFORE UPDATE OR DELETE ON profile.profile_view_history
+    FOR EACH ROW WHEN (pg_trigger_depth() = 0)
+    EXECUTE FUNCTION public.fn_prevent_append_only_mutation();

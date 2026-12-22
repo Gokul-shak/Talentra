@@ -7,7 +7,7 @@ on:
     branches: [main, Dhanu, Gokul, kamalesh]
 
 env:
-  PG_VERSION: 16
+  PG_VERSION: 19
   PG_DATABASE: talentra_test
   PG_USER: postgres
   PG_PASSWORD: postgres
@@ -71,7 +71,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_DB: talentra_test
           POSTGRES_USER: postgres
@@ -125,7 +125,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_DB: talentra_test
           POSTGRES_USER: postgres
@@ -175,7 +175,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_DB: talentra_test
           POSTGRES_USER: postgres
@@ -207,13 +207,14 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/00_complete_verification.sql -v ON_ERROR_STOP=1
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/01_validation_and_reporting.sql -v ON_ERROR_STOP=1
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/02_security_controls_verification.sql -v ON_ERROR_STOP=1
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/03_audit_verification.sql -v ON_ERROR_STOP=1
 
   cross-module-indexes:
     name: Cross-Module Indexes
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_DB: talentra_test
           POSTGRES_USER: postgres
@@ -354,7 +355,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_DB: talentra_test
           POSTGRES_USER: postgres
@@ -388,8 +389,8 @@ jobs:
         run: |
           export PGPASSWORD=postgres
           export PGHOST=localhost PGPORT=5432 PGDATABASE=talentra_test PGUSER=postgres
-          python3 scripts/generate_synthetic_hiring_data.py --jobs 2 --applications 10 --organisations 2 --batch-size 3
-          python3 scripts/generate_synthetic_hiring_data.py --jobs 2 --applications 10 --organisations 2 --batch-size 3
+          python3 scripts/generate_synthetic_hiring_data.py --jobs 4 --applications 30 --organisations 2 --batch-size 7
+          python3 scripts/generate_synthetic_hiring_data.py --jobs 4 --applications 30 --organisations 2 --batch-size 7
           counts=$(psql -At -v ON_ERROR_STOP=1 -c "
             SELECT
               (SELECT count(*) FROM jobs_applications.job_posting
@@ -399,14 +400,14 @@ jobs:
                JOIN jobs_applications.job_posting jp ON jp.id = a.job_posting_id
                WHERE jp.reference_code ~ '^SYNTH-JOB-[0-9]+$' AND a.deleted_at IS NULL);
           ")
-          test "$counts" = "2|10"
+          test "$counts" = "4|30"
 
   security-baseline:
     name: Security Baseline
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_DB: talentra_test
           POSTGRES_USER: postgres
@@ -432,44 +433,27 @@ jobs:
         run: |
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f database/install_talentra.sql -v ON_ERROR_STOP=1
 
-      - name: Verify RLS enabled on PII tables
+      - name: Verify RLS is enabled and forced on protected tables
         run: |
-          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
-            SELECT schemaname, tablename, rowsecurity
-            FROM pg_tables
-            WHERE schemaname IN ('administration','profile','jobs_applications','organisation','gig_marketplace','licences','sourcing','subscriptions','notifications')
-            AND rowsecurity = true
-            ORDER BY schemaname, tablename;
-          "
+          missing=$(PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -At -v ON_ERROR_STOP=1 -c "
+            SELECT t FROM unnest(ARRAY[
+              'administration.user_account', 'administration.audit_log',
+              'profile.candidate', 'profile.candidate_skill',
+              'jobs_applications.application',
+              'subscriptions.wallet', 'subscriptions.wallet_ledger'
+            ]) AS t
+            JOIN pg_class c ON c.oid = t::regclass
+            WHERE NOT (c.relrowsecurity AND c.relforcerowsecurity);
+          ")
+          if [ -n "$missing" ]; then echo "RLS not forced on: $missing"; exit 1; fi
 
       - name: Verify RLS isolation and partitioned audit immutability
         run: |
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/02_security_controls_verification.sql -v ON_ERROR_STOP=1
 
-      - name: Verify audit triggers exist
+      - name: Verify audit trail, redaction and session/device limits
         run: |
-          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
-            SELECT event_object_schema, event_object_table, trigger_name
-            FROM information_schema.triggers
-            WHERE trigger_name LIKE '%audit%'
-            ORDER BY event_object_schema, event_object_table;
-          "
-
-      - name: Verify encryption functions exist
-        run: |
-          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
-            SELECT proname FROM pg_proc
-            WHERE proname IN ('encrypt_pii', 'decrypt_pii', 'hash_government_id')
-            AND pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = 'administration');
-          "
-
-      - name: Verify session/device limits
-        run: |
-          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -c "
-            SELECT conname, conrelid::regclass, pg_get_constraintdef(oid)
-            FROM pg_constraint
-            WHERE contype = 'c' AND conname LIKE '%session_limit%' OR conname LIKE '%device_limit%';
-          "
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/03_audit_verification.sql -v ON_ERROR_STOP=1
 
   full-integration:
     name: Full Integration Test
@@ -477,7 +461,7 @@ jobs:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/Dhanu' || github.ref == 'refs/heads/kamalesh')
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_DB: talentra_test
           POSTGRES_USER: postgres
@@ -511,6 +495,7 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/00_complete_verification.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/01_validation_and_reporting.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/02_security_controls_verification.sql -v ON_ERROR_STOP=1 -q
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/03_audit_verification.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Validation queries passed"
 
       - name: Generate test report

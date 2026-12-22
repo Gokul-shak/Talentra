@@ -16,7 +16,7 @@ This document describes the security architecture of the Talentra database, cove
 
 ### 2.1 Data Classification Matrix
 
-| Classification | Modules | Examples | Encryption | Retention |
+| Classification | Modules | Examples | Planned encryption (not implemented, see 2.2) | Retention |
 |----------------|---------|----------|------------|-----------|
 | **PII-RESTRICTED** | administration, profile, jobs_applications, licences, sourcing | Email, phone, name, government ID, salary, resume | AES-256 (pgcrypto) | 7 years / 3 years anonymized |
 | **PII-FINANCIAL** | subscriptions_payments | Wallet balance, ledger, card tokens, billing address | AES-256 + tokenization | 7 years (regulatory) |
@@ -24,28 +24,17 @@ This document describes the security architecture of the Talentra database, cove
 | **ANALYTICAL** | analytics | Surrogate keys, buckets, aggregates | None (no direct PII) | 5 years rolling |
 | **PUBLIC** | master_data | Countries, skills, industries | None | Indefinite |
 
-### 2.2 Column-Level Encryption
+### 2.2 Column-Level Protection
 
-```sql
--- Encryption functions in administration schema
-CREATE OR REPLACE FUNCTION administration.encrypt_pii(plaintext text) RETURNS bytea
-LANGUAGE sql AS $$
-  SELECT pgp_sym_encrypt($1, current_setting('app.encryption_key'), 'compress-algo=1, cipher-algo=aes256');
-$$;
+The database does not encrypt any column. What is in place:
 
-CREATE OR REPLACE FUNCTION administration.decrypt_pii(ciphertext bytea) RETURNS text
-LANGUAGE sql AS $$
-  SELECT pgp_sym_decrypt($1, current_setting('app.encryption_key'));
-$$;
-```
+- `administration.user_credential.password_hash`, `licences.user_session.session_token_hash`,
+  `licences.user_device.device_fingerprint_hash` and all `ip_address_hash` columns hold hashes.
+- `organisation.organisation_registration` holds a token and a masked value, never the raw identifier.
+- Payment tables hold gateway references only, never card or bank data.
 
-**Encrypted Columns:**
-- `administration.user_account`: `government_id_hash`, `phone_e164` (encrypted), `address_line`
-- `profile.candidate`: `current_salary_min`, `expected_salary_min`, `preferred_locations` (encrypted JSON)
-- `subscriptions_payments.wallet_ledger`: `amount`, `balance_after`, `description`
-- `subscriptions_payments.payment_method`: `tokenized_details`, `billing_address_json`
-- `jobs_applications.offer`: `salary_offered`, `equity_details`, `offer_letter_url`
-- `sourcing.sourcing_candidate`: `contact_email`, `contact_phone`, `profile_data_json`
+Email, phone, names and salaries are stored in clear text, protected by grants and
+row-level security. Encrypting them is an open decision.
 
 ---
 
@@ -120,24 +109,21 @@ ALTER TABLE jobs_applications.application
 
 ## 5. Audit & Compliance
 
-### 5.1 Audit Log Schema
+### 5.1 Audit Log
 
-```sql
-CREATE TABLE administration.audit_log (
-    id BIGSERIAL PRIMARY KEY,
-    user_account_id BIGINT REFERENCES administration.user_account(id),
-    action TEXT NOT NULL,           -- INSERT, UPDATE, DELETE, TRUNCATE
-    table_name TEXT NOT NULL,
-    old_values JSONB,               -- NULL for INSERT
-    new_values JSONB,               -- NULL for DELETE
-    occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    client_ip INET,
-    session_id UUID,
-    query_text TEXT
-) PARTITION BY RANGE (occurred_at);
-```
+`database/audit_triggers.sql` writes to `administration.audit_log` from 22 tables
+covering access control, credentials, consent, licences, money, offers, and changes to
+accounts, organisations, candidates and applications.
 
-**Coverage:** 52 tables with audit triggers (all PII tables + financial tables)
+- Each row records the actor (`talentra.app_user_id`), action, table, record, time, and the
+  changed columns. Changes with no actor record the database login.
+- Sensitive and contact values are replaced with `[REDACTED]`, so the trail shows that a
+  value changed but not what it was.
+- Session and device revocations are recorded as `REVOKE`. Refused logins are recorded as
+  `LIMIT_EXCEEDED` by `licences.fn_open_session` and `licences.fn_register_device`.
+- `UPDATE`, `DELETE` and `TRUNCATE` are rejected, and the application role cannot insert.
+
+Verified by `queries/03_audit_verification.sql`.
 
 ### 5.2 Immutable Wallet Ledger
 
@@ -164,7 +150,7 @@ FOR EACH ROW EXECUTE FUNCTION administration.fn_prevent_modification();
 
 ### 5.3 Soft Delete Pattern
 
-All 118 tables implement soft delete:
+53 of the 118 tables implement soft delete:
 ```sql
 deleted_at TIMESTAMPTZ  -- NULL = active, timestamp = deleted
 ```
@@ -187,6 +173,10 @@ deleted_at TIMESTAMPTZ  -- NULL = active, timestamp = deleted
 | Analytics warehouse | 5 years rolling | Partition drop |
 
 ### Right to Erasure (GDPR Article 17)
+
+> **Proposed, not implemented.** The function below is a sketch: it does not exist in the
+> database and refers to columns that are not in the schema.
+
 ```sql
 -- Anonymization function
 CREATE OR REPLACE FUNCTION administration.anonymize_candidate(p_candidate_id BIGINT)
@@ -216,6 +206,10 @@ END $$;
 ```
 
 ### Data Portability (GDPR Article 20)
+
+> **Proposed, not implemented.** The function below is a sketch: it does not exist in the
+> database and refers to columns that are not in the schema.
+
 ```sql
 CREATE OR REPLACE FUNCTION profile.export_candidate_data(p_user_account_id BIGINT)
 RETURNS JSONB LANGUAGE plpgsql AS $$

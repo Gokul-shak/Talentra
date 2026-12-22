@@ -7,6 +7,9 @@
 
 \set ON_ERROR_STOP on
 
+-- These files are UTF-8; psql otherwise assumes the Windows code page in a terminal.
+SET client_encoding = 'UTF8';
+
 \ir 02_create_schemas.sql
 \ir 03_extensions.sql
 \ir 04_common_functions.sql
@@ -56,3 +59,4 @@
 \ir partitioning_strategy.sql
 \ir monitoring_views.sql
 \ir rls_policies.sql
+\ir audit_triggers.sql

@@ -61,7 +61,8 @@ and approximately 3M candidate-skill links. The same batched process supports la
 python scripts/generate_synthetic_data.py --users 10000000 --batch-size 100000
 ```
 
-For hiring-flow scale tests, first generate enough synthetic candidates, then create
+For hiring-flow scale tests, generate the synthetic candidates first (each candidate can
+apply to several jobs), then create
 100,000 jobs and 5,000,000 applications across 1,000 synthetic employers:
 
 ```bash
@@ -94,8 +95,8 @@ removes only records matching `synthetic.candidate.*@example.test`.
 
 ## Gate 2 Deliverables (Performance, Security, Operations)
 
-- [Performance Validation Script](scripts/performance_validation.py) — schema-aligned operational benchmark queries with p50/p95/p99
-- [Extrapolation Report](scripts/extrapolation_report.py) — 10M/100M projection, bottleneck identification
+- [Performance Validation Script](scripts/performance_validation.py) — ten fixed queries with p50/p95/p99 and execution plans, saved as JSON
+- [Extrapolation Report](scripts/extrapolation_report.py) — projects to full scale from benchmarks measured at two or more dataset sizes
 - [Security Design Note](scripts/security_design_note.py) — PII per module, STRIDE threat model, audit tests
 - [Backup/Restore Test](scripts/backup_restore_test.py) — physical restore and PITR remain pending; full-size logical restore has been verified locally
 - [Synthetic Data Generator](scripts/generate_synthetic_data.py) — resumable, batched user/candidate/skill data generation (supports 10M)
@@ -103,6 +104,8 @@ removes only records matching `synthetic.candidate.*@example.test`.
 - [Partitioning Strategy](database/partitioning_strategy.sql) — native range/hash partition companions for audit, wallet ledger, candidates, and applications
 - [RLS Policies](database/rls_policies.sql) — row-level controls for user, candidate, application, wallet, and audit data
 - [RLS/Append-only Verification](queries/02_security_controls_verification.sql) — integration checks for candidate isolation and partitioned audit immutability
+- [Audit Triggers](database/audit_triggers.sql) — records sensitive changes, revocations and refused logins in `administration.audit_log`
+- [Audit Verification](queries/03_audit_verification.sql) — fails if auditing, redaction or session/device limits break
 - [Monitoring Views](database/monitoring_views.sql) — System health, table bloat, index usage, business metrics, wallet integrity
 
 The RLS policies expect authenticated middleware to set transaction-local
@@ -114,10 +117,9 @@ these custom settings are not an authentication mechanism for untrusted direct c
 
 Presentation-ready vector PDFs for all Mermaid ER diagrams are stored under `diagrams/pdf/`:
 
-- **Combined Compendium (Cover + TOC + All Diagrams):** [Talentra_Complete_Database_Diagrams.pdf](diagrams/pdf/Talentra_Complete_Database_Diagrams.pdf)
-- **System-Wide ERD:** [complete_erd.pdf](diagrams/pdf/complete_erd.pdf)
+- **System-Wide ERD:** [talentra_complete_erd.pdf](diagrams/pdf/talentra_complete_erd.pdf)
 - **Cross-Module Boundaries:** [cross_module_erd.pdf](diagrams/pdf/cross_module_erd.pdf)
-- **Module-Level ERDs:** `diagrams/pdf/modules/*.pdf` (`master_data.pdf`, `administration.pdf`, `organisation.pdf`, `profile.pdf`, `jobs_applications.pdf`, `gig_marketplace.pdf`, `licences.pdf`, `sourcing.pdf`, `subscriptions.pdf`, `notifications.pdf`, `analytics.pdf`)
+- **Module-Level ERDs:** `diagrams/pdf/01_master_data.pdf` to `diagrams/pdf/11_analytics.pdf`
 
 To regenerate all PDFs after editing `.mmd` files, run `.\scripts\convert_diagrams.ps1` (see [Diagram Conversion Guide](documentation/diagram_conversion_guide.md)).
 
@@ -127,7 +129,7 @@ GitHub Actions workflow (`.github/workflows/ci.yml`) validates:
 - SQL formatting & naming conventions
 - Full schema install + seed data + cross-module indexes
 - Validation queries execution
-- RLS policies, audit triggers, encryption functions
-- Session/device limit constraints
+- RLS policies, audit trail and redaction
+- Session/device limits
 - Documentation completeness
 - Python script syntax
