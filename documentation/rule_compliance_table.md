@@ -48,11 +48,6 @@ Earlier versions of this table listed these as done. They do not exist in the SQ
 `scripts/security_design_note.py` now runs the checks it reports. Output saved by
 versions before 2026-12-22 was typed in, not measured; do not use it as evidence for B79.
 
-## Access policy gap
-
-A candidate can set any status on their own application; the database has no status
-transition rules.
-
 ## Other open items
 
 | Item | Docket |

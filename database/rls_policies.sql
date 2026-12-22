@@ -199,30 +199,102 @@ CREATE POLICY application_delete_policy ON jobs_applications.application
         )
     );
 
--- The hiring team may move an application through its statuses, not rewrite it.
-CREATE OR REPLACE FUNCTION jobs_applications.fn_limit_hiring_team_update()
+-- What each side may change on an application. These rules bind every login subject to
+-- row-level security; super admins and maintenance by a superuser are exempt.
+--   Candidate:   own details; withdraw while open; accept an extended offer.
+--                Declining an offer is a withdrawal. New applications start as SUBMITTED.
+--   Hiring team: status only.
+-- Ownership decides which rules apply, so changing persona does not avoid them.
+DROP TRIGGER IF EXISTS trg_application_hiring_team_update ON jobs_applications.application;
+DROP FUNCTION IF EXISTS jobs_applications.fn_limit_hiring_team_update();
+
+-- The application role cannot read master_data, so the code lookup runs as the owner.
+CREATE OR REPLACE FUNCTION jobs_applications.fn_application_status_code(p_lookup_value_id BIGINT)
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+    SELECT lv.code
+    FROM master_data.lookup_value lv
+    JOIN master_data.lookup_type lt ON lt.id = lv.lookup_type_id
+    WHERE lv.id = p_lookup_value_id AND lt.code = 'APPLICATION_STATUS'
+$$;
+REVOKE ALL ON FUNCTION jobs_applications.fn_application_status_code(BIGINT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION jobs_applications.fn_application_status_code(BIGINT) TO talentra_app;
+
+CREATE OR REPLACE FUNCTION jobs_applications.fn_enforce_application_change()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SET search_path = pg_catalog
 AS $$
 DECLARE
-    c_allowed CONSTANT TEXT[] := ARRAY[
+    v_allowed TEXT[] := ARRAY[
         'current_status_lookup_value_id', 'last_status_changed_at', 'updated_at', 'updated_by'
     ];
+    v_is_own  BOOLEAN;
+    v_from    TEXT;
+    v_to      TEXT;
 BEGIN
-    IF to_jsonb(NEW) - c_allowed IS DISTINCT FROM to_jsonb(OLD) - c_allowed THEN
-        RAISE EXCEPTION 'The hiring team may change only the status of an application.'
+    IF COALESCE(current_setting('talentra.app_persona', TRUE), '') = 'SUPER_ADMIN' THEN
+        RETURN NEW;
+    END IF;
+
+    v_to := jobs_applications.fn_application_status_code(NEW.current_status_lookup_value_id);
+    IF v_to IS NULL THEN
+        RAISE EXCEPTION 'The new status is not an application status.'
+            USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+
+    IF TG_OP = 'INSERT' THEN
+        IF v_to <> 'SUBMITTED' THEN
+            RAISE EXCEPTION 'A new application must have status SUBMITTED.'
+                USING ERRCODE = 'insufficient_privilege';
+        END IF;
+        RETURN NEW;
+    END IF;
+
+    v_is_own := EXISTS (
+        SELECT 1 FROM profile.candidate c
+        WHERE c.id = OLD.candidate_id
+          AND c.user_account_id = NULLIF(current_setting('talentra.app_user_id', TRUE), '')::BIGINT
+    );
+    IF v_is_own THEN
+        v_allowed := v_allowed || ARRAY[
+            'candidate_resume_id', 'cover_note', 'expected_salary_amount',
+            'expected_salary_currency', 'deleted_at'
+        ];
+    END IF;
+
+    IF to_jsonb(NEW) - v_allowed IS DISTINCT FROM to_jsonb(OLD) - v_allowed THEN
+        RAISE EXCEPTION 'Not permitted to change these application details.'
             USING ERRCODE = 'insufficient_privilege';
+    END IF;
+
+    IF v_is_own AND NEW.current_status_lookup_value_id <> OLD.current_status_lookup_value_id THEN
+        v_from := jobs_applications.fn_application_status_code(OLD.current_status_lookup_value_id);
+        IF NOT COALESCE(
+            (v_to = 'WITHDRAWN' AND v_from NOT IN ('JOINED', 'REJECTED'))
+            OR (v_to = 'OFFER_ACCEPTED' AND v_from = 'OFFER_EXTENDED'), FALSE
+        ) THEN
+            RAISE EXCEPTION 'A candidate cannot move an application from % to %.', v_from, v_to
+                USING ERRCODE = 'insufficient_privilege';
+        END IF;
     END IF;
     RETURN NEW;
 END;
 $$;
-CREATE OR REPLACE TRIGGER trg_application_hiring_team_update
-    BEFORE UPDATE ON jobs_applications.application
+CREATE OR REPLACE TRIGGER trg_application_enforce_change
+    BEFORE INSERT OR UPDATE ON jobs_applications.application
     FOR EACH ROW
-    WHEN (current_setting('talentra.app_persona', true)
-          IN ('RECRUITER', 'EMPLOYER_ADMIN', 'HIRING_MANAGER'))
-    EXECUTE FUNCTION jobs_applications.fn_limit_hiring_team_update();
+    WHEN (row_security_active('jobs_applications.application'))
+    EXECUTE FUNCTION jobs_applications.fn_enforce_application_change();
+CREATE OR REPLACE TRIGGER trg_application_enforce_change
+    BEFORE INSERT OR UPDATE ON jobs_applications.application_partitioned
+    FOR EACH ROW
+    WHEN (row_security_active('jobs_applications.application_partitioned'))
+    EXECUTE FUNCTION jobs_applications.fn_enforce_application_change();
 
 -- Wallet data: wallet owner or super admin.
 ALTER TABLE subscriptions.wallet ENABLE ROW LEVEL SECURITY;

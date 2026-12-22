@@ -22,7 +22,11 @@ DECLARE
     v_id       BIGINT;
     v_candidate BIGINT;
 BEGIN
-    INSERT INTO ids VALUES ('status', (SELECT max(id) FROM master_data.lookup_value));
+    INSERT INTO ids
+    SELECT lv.code, lv.id
+    FROM master_data.lookup_value lv
+    JOIN master_data.lookup_type lt ON lt.id = lv.lookup_type_id
+    WHERE lt.code = 'APPLICATION_STATUS';
     INSERT INTO master_data.industry (code, name) VALUES ('ACL_TEST', 'Access test')
     RETURNING id INTO v_industry;
     INSERT INTO master_data.job_role (code, name) VALUES ('ACL_TEST', 'Access test')
@@ -59,7 +63,7 @@ BEGIN
         INSERT INTO jobs_applications.application
             (job_posting_id, candidate_id, application_source_lookup_value_id,
              current_status_lookup_value_id)
-        VALUES (v_job, v_candidate, v_lookup, v_lookup) RETURNING id INTO v_id;
+        VALUES (v_job, v_candidate, v_lookup, pg_temp.id_of('SUBMITTED')) RETURNING id INTO v_id;
         INSERT INTO ids VALUES ('recruiter' || i, v_user), ('application' || i, v_id);
     END LOOP;
 END;
@@ -75,7 +79,7 @@ DECLARE
     v_rows BIGINT;
 BEGIN
     UPDATE jobs_applications.application
-    SET current_status_lookup_value_id = pg_temp.id_of('status'), last_status_changed_at = now()
+    SET current_status_lookup_value_id = pg_temp.id_of('OFFER_EXTENDED'), last_status_changed_at = now()
     WHERE id = pg_temp.id_of('application1');
     GET DIAGNOSTICS v_rows = ROW_COUNT;
     IF v_rows <> 1 THEN RAISE EXCEPTION 'Recruiter could not change an application status'; END IF;
@@ -113,6 +117,68 @@ BEGIN
     WHERE id = pg_temp.id_of('application1');
     GET DIAGNOSTICS v_rows = ROW_COUNT;
     IF v_rows <> 1 THEN RAISE EXCEPTION 'Candidate could not edit their application'; END IF;
+END;
+$$;
+
+-- Candidates may only withdraw, or accept an offer that was extended.
+CREATE FUNCTION pg_temp.expect_move(p_application TEXT, p_status TEXT, p_allowed BOOLEAN)
+RETURNS VOID LANGUAGE plpgsql AS $$
+DECLARE
+    v_moved BOOLEAN := TRUE;
+BEGIN
+    BEGIN
+        UPDATE jobs_applications.application
+        SET current_status_lookup_value_id = pg_temp.id_of(p_status)
+        WHERE id = pg_temp.id_of(p_application);
+        IF NOT FOUND THEN RAISE EXCEPTION '% is not visible', p_application; END IF;
+    EXCEPTION WHEN insufficient_privilege THEN v_moved := FALSE;
+    END;
+    IF v_moved <> p_allowed THEN
+        RAISE EXCEPTION 'Move of % to %: expected allowed=%, got %',
+            p_application, p_status, p_allowed, v_moved;
+    END IF;
+END;
+$$;
+SELECT pg_temp.expect_move('application1', 'JOINED', FALSE);
+SELECT set_config('talentra.app_persona', 'RECRUITER', TRUE);
+SELECT pg_temp.expect_move('application1', 'JOINED', FALSE);
+SELECT set_config('talentra.app_persona', 'CANDIDATE', TRUE);
+SELECT pg_temp.expect_move('application1', 'OFFER_ACCEPTED', TRUE);
+SELECT pg_temp.expect_move('application2', 'OFFER_ACCEPTED', FALSE);
+SELECT pg_temp.expect_move('application2', 'WITHDRAWN', TRUE);
+SELECT pg_temp.expect_move('application2', 'SUBMITTED', FALSE);
+
+DO $$
+BEGIN
+    BEGIN
+        UPDATE jobs_applications.application a
+        SET job_posting_id = (SELECT b.job_posting_id FROM jobs_applications.application b
+                              WHERE b.id = pg_temp.id_of('application2'))
+        WHERE a.id = pg_temp.id_of('application1');
+        RAISE EXCEPTION 'Candidate moved an application to another job';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO jobs_applications.application
+            (job_posting_id, candidate_id, application_source_lookup_value_id,
+             current_status_lookup_value_id)
+        SELECT job_posting_id, candidate_id, application_source_lookup_value_id,
+               pg_temp.id_of('JOINED')
+        FROM jobs_applications.application WHERE id = pg_temp.id_of('application1');
+        RAISE EXCEPTION 'Candidate created an application that skips the process';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    -- The rule allows a normal application; only the duplicate check stops this one.
+    BEGIN
+        INSERT INTO jobs_applications.application
+            (job_posting_id, candidate_id, application_source_lookup_value_id,
+             current_status_lookup_value_id)
+        SELECT job_posting_id, candidate_id, application_source_lookup_value_id,
+               pg_temp.id_of('SUBMITTED')
+        FROM jobs_applications.application WHERE id = pg_temp.id_of('application1');
+        RAISE EXCEPTION 'Duplicate application accepted';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
 END;
 $$;
 
