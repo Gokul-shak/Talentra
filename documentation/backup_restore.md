@@ -34,22 +34,23 @@ the separate drill below.
 
 ## Local Physical Restore and Point-in-Time Recovery Drill
 
-On 2026-12-22, `scripts/physical_restore_drill.py` passed on a separate local
-PostgreSQL 19 server holding only the demo data (77.8 MB for the whole server):
+On 2026-12-22, `scripts/physical_restore_drill.py` passed twice: on a separate local
+server with only the demo data, then on the main local server (1M candidates, 5M
+applications). Sizes are for the whole server.
 
-| Step | Result |
-|---|---:|
-| Base backup (`pg_basebackup`) | 19.2 s |
-| Backup verification (`pg_verifybackup`) | 0.7 s |
-| Restore, including copy, WAL replay and promotion | 15.0 s |
-| Row counts in 8 key tables match the source | Yes |
-| Row written before the recovery point kept, row written after it absent | Yes |
+| Step | Demo data (77.8 MB) | Main server (3,073 MB) |
+|---|---:|---:|
+| Base backup (`pg_basebackup`) | 19.2 s | 20.1 s |
+| Backup verification (`pg_verifybackup`) | 0.7 s | 2.7 s |
+| Restore, including copy, WAL replay and promotion | 15.0 s | 15.9 s |
+| Row counts in 8 key tables match the source | Yes | Yes |
+| Row written before the recovery point kept, row written after it absent | Yes | Yes |
 
-This proves the procedure, not the recovery time at production size: other checks
-ran on the machine at the same time, and the data was small. Repeat it on the
-full-size database before relying on an RTO. WAL was collected with
-`pg_receivewal`; continuous WAL archiving was off (`archive_mode=off`) on the main
-local server when checked on 2026-12-21.
+Other checks were running during the demo-data drill, so do not compare the two
+columns to estimate growth. Both drills ran on one machine with little WAL to replay;
+they do not validate off-host recovery or a production RTO. WAL was collected with
+`pg_receivewal`: continuous WAL archiving is off (`archive_mode=off`) on the main
+local server.
 
 ---
 

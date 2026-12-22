@@ -63,7 +63,6 @@ The partitioned tables are companions, not the live tables. Measurements are in
 
 | Item | Docket | Needs |
 |---|---|---|
-| Reload the 1M-profile database so it has the duplicates and multilingual names | B60 | Run on the database that holds the old data |
 | Approve retention periods, then schedule `administration.fn_run_retention` | Rule group 4 | Legal and product owners |
 | Verification of individuals' identity; social share events; legacy source keys | Section 6 | Decision: recorded as not modelled in [schema_justification.md](schema_justification.md) |
 | Sign-off below | B82 | Named owners |

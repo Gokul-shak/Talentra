@@ -123,6 +123,17 @@ and sort every candidate with a common skill.
 Treat projections as lower bounds: they assume the same plans and cache hit rate, but the
 full dataset will not fit in memory. A low R² with k near 0 means latency did not depend on size.
 
+### Reload of the main local database
+
+On 2026-12-22 the main local database was rebuilt with the current schema and generators:
+1,000,000 candidates, 3,000,000 candidate skills, 100,000 jobs and 5,000,000 applications
+(2,538 MB). All 20,000 intended duplicate profiles match their originals on name, date of
+birth, experience and expected salary. Names are Hindi (80,000), Tamil, Arabic and French
+(100,000 each) and Latin-script Indian (620,000). All six files in `queries/` passed.
+
+Rerunning the ten queries there gave similar results to the table above; the slowest
+p95 values were Q09 at 393.7 ms, Q08 at 239.0 ms and Q02 at 238.2 ms.
+
 ## Index justification
 
 One index per module (docket B71 to B73), measured by `scripts/index_justification.py`: 30 runs

@@ -101,7 +101,8 @@ def main():
                        f"port = {args.port}\nlisten_addresses = '127.0.0.1'\narchive_mode = off\n")
         run("pg_ctl", "-D", restored, "-l", work / "restored.log", "-w", "-t", "1800", "start")
         server_started = True
-        target = {"host": "127.0.0.1", "port": args.port}
+        # Same password as the source: a pgpass entry may not cover this address and port.
+        target = {"host": "127.0.0.1", "port": args.port, "password": source.info.password}
         check = connect(**target)
         while scalar(check, "SELECT pg_is_in_recovery()"):
             time.sleep(0.2)
