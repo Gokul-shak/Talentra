@@ -172,3 +172,26 @@ BEGIN
         END IF;
     END LOOP;
 END $$;
+
+-- Monthly range partitions for notification deliveries: expired months are dropped
+-- instead of deleted row by row.
+CREATE TABLE IF NOT EXISTS notifications.notification_delivery_partitioned (
+    LIKE notifications.notification_delivery INCLUDING DEFAULTS INCLUDING IDENTITY INCLUDING GENERATED INCLUDING STORAGE INCLUDING COMMENTS,
+    PRIMARY KEY (id, created_at)
+) PARTITION BY RANGE (created_at);
+CREATE INDEX IF NOT EXISTS idx_notif_deliv_part_user_unread
+    ON notifications.notification_delivery_partitioned (recipient_user_account_id, created_at DESC) WHERE read_at IS NULL;
+
+DO $$
+DECLARE
+    v_month DATE;
+BEGIN
+    FOR v_month IN
+        SELECT generate_series(date_trunc('month', now()) - interval '12 months',
+                               date_trunc('month', now()) + interval '12 months', interval '1 month')::DATE
+    LOOP
+        EXECUTE format(
+            'CREATE TABLE IF NOT EXISTS notifications.notification_delivery_%s PARTITION OF notifications.notification_delivery_partitioned
+             FOR VALUES FROM (%L) TO (%L)', to_char(v_month, 'YYYYMM'), v_month, v_month + interval '1 month');
+    END LOOP;
+END $$;

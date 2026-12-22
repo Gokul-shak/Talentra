@@ -93,6 +93,69 @@ The audit and wallet tables had no representative synthetic volume, and the
 monthly funnel materialized view was not refreshed after the hiring load; those
 three query timings should not be treated as workload benchmarks.
 
+## Laptop-scale baseline and full-scale projection
+
+Measured on 2026-12-22 on a separate local PostgreSQL 19 server with default settings, one
+client and a warm cache, on data from the current generators: 1,000,000 candidates (2%
+duplicates, multilingual names), 100,000 jobs and 5,000,000 applications. The projection to
+10M candidates, 1M jobs and 100M applications fits `latency = a * rows^k` over three sizes
+(5%, 20% and 100% of the laptop dataset) with `scripts/extrapolation_report.py`.
+
+| Query | p50 (ms) | p95 (ms) | p99 (ms) | Growth k | R² | Projected p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Q01_candidate_profile_with_skills | 0.34 | 0.83 | 0.94 | 0.02 | 0.03 | 0.87 |
+| Q02_candidate_search_by_skill | 170.48 | 235.15 | 419.87 | 1.27 | 0.91 | 4,386.02 |
+| Q03_job_search_by_role_and_salary | 4.05 | 6.29 | 7.21 | 0.84 | 0.97 | 43.21 |
+| Q04_job_title_keyword_search | 2.70 | 16.64 | 29.09 | 0.55 | 0.97 | 58.79 |
+| Q05_candidate_application_feed | 0.45 | 0.97 | 1.15 | -0.03 | 0.41 | 0.97 |
+| Q06_applicants_for_job | 0.83 | 1.45 | 1.91 | 0.06 | 0.03 | 1.75 |
+| Q07_recruiter_pipeline_by_organisation | 1.13 | 1.67 | 1.93 | -0.07 | 0.96 | 1.67 |
+| Q08_skill_supply_aggregate | 187.43 | 260.08 | 474.62 | 0.93 | 0.89 | 2,213.59 |
+| Q09_platform_application_funnel | 302.42 | 422.72 | 422.97 | 0.50 | 1.00 | 1,884.71 |
+| Q10_change_application_status | 1.18 | 1.73 | 2.37 | 0.30 | 0.95 | 4.28 |
+
+**First to degrade:** Q09, the platform-wide application funnel. It reads every application, so
+it passes a 500 ms p95 at about 1.4 times the laptop data. Use the
+`mv_monthly_hiring_funnel` materialised view for it. Q02, candidate search by skill, passes
+500 ms at about 1.8 times and has the highest projected latency (4.4 s), because it must read
+and sort every candidate with a common skill.
+
+Treat projections as lower bounds: they assume the same plans and cache hit rate, but the
+full dataset will not fit in memory. A low R² with k near 0 means latency did not depend on size.
+
+## Index justification
+
+One index per module (docket B71 to B73), measured by `scripts/index_justification.py`: 30 runs
+with the index, then 30 without it. Tables smaller than the row count shown were filled with
+generated rows that were rolled back afterwards.
+
+| Module | Index | Why | Rows | Size (MB) | p95 with (ms) | p95 without (ms) | Buffers with / without |
+|---|---|---|---:|---:|---:|---:|---:|
+| `master_data` | `idx_city_name_trgm` | City autocomplete matches any part of a name | 200,000 | 22.0 | 1.599 | 68.211 | 240 / 2,667 |
+| `profile` | `idx_prof_view_cand_time` | "Who viewed my profile", newest first | 500,000 | 38.5 | 0.286 | 64.293 | 23 / 5,762 |
+| `jobs_applications` | `idx_application_cand_time` | A candidate's application list, on every visit | 5,000,000 | 200.0 | 0.439 | 496.871 | 12 / 86,213 |
+| `administration` | `idx_audit_log_target` | Audit history of one record | 500,000 | 14.0 | 0.183 | 75.831 | 13 / 6,743 |
+| `organisation` | `idx_org_member_user_id` | Which organisations a user acts for: checked by access policies | 300,000 | 13.3 | 0.138 | 72.76 | 4 / 4,014 |
+| `gig_marketplace` | `idx_gig_req_status_win` | Open gigs by start time | 300,000 | 15.5 | 0.273 | 73.37 | 6 / 5,441 |
+| `licences` | `idx_user_session_active_user` | Active-session count at every login | 500,000 | 9.7 | 0.202 | 5.279 | 8 / 1,364 |
+| `sourcing` | `idx_outreach_rec_cand` | Has this candidate already been contacted? | 500,000 | 12.0 | 0.186 | 69.034 | 13 / 5,682 |
+| `subscriptions` | `idx_wallet_ledger_wallet_time` | Wallet statement, newest first | 500,000 | 31.7 | 0.219 | 61.829 | 23 / 6,173 |
+| `notifications` | `idx_notif_deliv_user_unread` | Unread notifications, on every page | 1,000,000 | 42.1 | 0.122 | 204.562 | 23 / 46,558 |
+| `analytics` | `idx_fact_app_pipe_org` | Hiring funnel for one organisation | 500,000 | 10.3 | 0.783 | 68.168 | 503 / 7,771 |
+
+## Partitioning
+
+Same run, comparing each live table with its partitioned companion:
+
+| Operation | Plain table | Partitioned |
+|---|---:|---:|
+| Applicants for one job, p95 (32 hash partitions by job) | 0.189 ms | 0.143 ms |
+| One candidate's applications, p95 (must check all 32) | 0.162 ms | 1.712 ms |
+| Remove one month of notifications (92,678 rows) | 1,628.1 ms | 20.5 ms |
+
+Partitioning pays off for notifications and not for applications at this size. The cut-over
+decisions are in [rule_compliance_table.md](rule_compliance_table.md#partition-cut-over).
+
 ## How to reproduce
 
 ```powershell
@@ -100,6 +163,7 @@ three query timings should not be treated as workload benchmarks.
 python scripts\generate_synthetic_data.py --users 10000000 --batch-size 100000
 python scripts\generate_synthetic_hiring_data.py --jobs 100000 --applications 5000000 --organisations 1000 --batch-size 100000
 python scripts\performance_validation.py
+python scripts\index_justification.py --confirm-dev-database
 ```
 
 The generator resumes based on the highest existing synthetic account number.

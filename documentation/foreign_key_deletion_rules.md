@@ -1,6 +1,6 @@
 # Talentra — Foreign Key Deletion & Update Rules
 
-Total documented foreign key constraints across all 11 schemas: **332**.
+Total documented foreign key constraints across all 11 schemas: **338**.
 
 ## Deletion Policy Summary
 
@@ -346,3 +346,9 @@ Total documented foreign key constraints across all 11 schemas: **332**.
 | `analytics` | `fact_application_pipeline` | `fk_fact_app_stage` | `dim_application_stage_id` | `analytics.dim_application_stage(id)` | `CASCADE` | `RESTRICT` | Protects historical, financial, reference, or parent records from accidental hard deletion; use soft delete (`deleted_at`) or deactivation (`is_active = FALSE`). |
 | `analytics` | `fact_revenue_transaction` | `fk_fact_rev_date` | `transaction_date_id` | `analytics.dim_date(id)` | `CASCADE` | `RESTRICT` | Protects historical, financial, reference, or parent records from accidental hard deletion; use soft delete (`deleted_at`) or deactivation (`is_active = FALSE`). |
 | `analytics` | `fact_revenue_transaction` | `fk_fact_rev_org` | `dim_organisation_id` | `analytics.dim_organisation(id)` | `CASCADE` | `SET NULL` | Preserves historical audit/log/analytics/reference rows while detaching an optional or purged actor/metadata link. |
+| `gig_marketplace` | `gig_request` | `gig_request_content_language_id_fkey` | `content_language_id` | `master_data.language(id)` | `CASCADE` | `RESTRICT` | A language in use by content cannot be removed. |
+| `jobs_applications` | `job_posting` | `job_posting_content_language_id_fkey` | `content_language_id` | `master_data.language(id)` | `CASCADE` | `RESTRICT` | A language in use by content cannot be removed. |
+| `notifications` | `community_post` | `community_post_content_language_id_fkey` | `content_language_id` | `master_data.language(id)` | `CASCADE` | `RESTRICT` | A language in use by content cannot be removed. |
+| `notifications` | `support_ticket` | `support_ticket_content_language_id_fkey` | `content_language_id` | `master_data.language(id)` | `CASCADE` | `RESTRICT` | A language in use by content cannot be removed. |
+| `profile` | `candidate` | `candidate_content_language_id_fkey` | `content_language_id` | `master_data.language(id)` | `CASCADE` | `RESTRICT` | A language in use by content cannot be removed. |
+| `profile` | `candidate_resume` | `candidate_resume_content_language_id_fkey` | `content_language_id` | `master_data.language(id)` | `CASCADE` | `RESTRICT` | A language in use by content cannot be removed. |

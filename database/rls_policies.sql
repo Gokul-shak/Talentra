@@ -203,7 +203,8 @@ CREATE POLICY application_delete_policy ON jobs_applications.application
 -- row-level security; super admins and maintenance by a superuser are exempt.
 --   Candidate:   own details; withdraw while open; accept an extended offer.
 --                Declining an offer is a withdrawal. New applications start as SUBMITTED.
---   Hiring team: status only.
+--   Hiring team: status only. Cannot accept an offer or withdraw for the candidate, or
+--                reopen a closed application (JOINED, REJECTED, WITHDRAWN).
 -- Ownership decides which rules apply, so changing persona does not avoid them.
 DROP TRIGGER IF EXISTS trg_application_hiring_team_update ON jobs_applications.application;
 DROP FUNCTION IF EXISTS jobs_applications.fn_limit_hiring_team_update();
@@ -272,9 +273,15 @@ BEGIN
             USING ERRCODE = 'insufficient_privilege';
     END IF;
 
-    IF v_is_own AND NEW.current_status_lookup_value_id <> OLD.current_status_lookup_value_id THEN
+    IF NEW.current_status_lookup_value_id <> OLD.current_status_lookup_value_id THEN
         v_from := jobs_applications.fn_application_status_code(OLD.current_status_lookup_value_id);
-        IF NOT COALESCE(
+        IF NOT v_is_own THEN
+            IF v_to IN ('SUBMITTED', 'OFFER_ACCEPTED', 'WITHDRAWN')
+               OR COALESCE(v_from IN ('JOINED', 'REJECTED', 'WITHDRAWN'), FALSE) THEN
+                RAISE EXCEPTION 'The hiring team cannot move an application from % to %.', v_from, v_to
+                    USING ERRCODE = 'insufficient_privilege';
+            END IF;
+        ELSIF NOT COALESCE(
             (v_to = 'WITHDRAWN' AND v_from NOT IN ('JOINED', 'REJECTED'))
             OR (v_to = 'OFFER_ACCEPTED' AND v_from = 'OFFER_EXTENDED'), FALSE
         ) THEN

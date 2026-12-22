@@ -69,6 +69,24 @@ BEGIN
 END;
 $$;
 
+-- Person names hold up to 150 characters (docket rule group 3). Older installs used 80.
+-- 03_indexes.sql recreates the view, which depends on the columns.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'profile' AND table_name = 'candidate'
+          AND column_name IN ('first_name', 'middle_name', 'last_name') AND character_maximum_length < 150
+    ) THEN
+        DROP VIEW IF EXISTS profile.v_active_candidate;
+        ALTER TABLE profile.candidate
+            ALTER COLUMN first_name TYPE VARCHAR(150),
+            ALTER COLUMN middle_name TYPE VARCHAR(150),
+            ALTER COLUMN last_name TYPE VARCHAR(150);
+    END IF;
+END;
+$$;
+
 -- Check constraints
 SELECT public.fn_ensure_constraint('profile', 'candidate', 'ck_cand_exp_months_nonneg', 'CHECK (total_experience_months >= 0)');
 SELECT public.fn_ensure_constraint('profile', 'candidate', 'ck_cand_notice_nonneg', 'CHECK (notice_period_days IS NULL OR notice_period_days >= 0)');

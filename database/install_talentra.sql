@@ -53,10 +53,14 @@ SET client_encoding = 'UTF8';
 \ir ../modules/notifications/03_indexes.sql
 \ir ../modules/analytics/03_indexes.sql
 \ir ../indexes/01_cross_module_indexes.sql
+\ir ../indexes/02_foreign_key_indexes.sql
 
 -- Phase 4: reference data and operational controls.
 \ir ../seed_data/01_seed_core.sql
+\ir data_rules.sql
 \ir partitioning_strategy.sql
 \ir monitoring_views.sql
 \ir rls_policies.sql
+\ir rls_policies_modules.sql
 \ir audit_triggers.sql
+\ir candidate_lifecycle.sql

@@ -148,6 +148,18 @@ SELECT pg_temp.expect_move('application2', 'OFFER_ACCEPTED', FALSE);
 SELECT pg_temp.expect_move('application2', 'WITHDRAWN', TRUE);
 SELECT pg_temp.expect_move('application2', 'SUBMITTED', FALSE);
 
+-- The hiring team decides its own steps, but does not act for the candidate or reopen
+-- a closed application.
+SELECT set_config('talentra.app_user_id', pg_temp.id_of('recruiter1')::TEXT, TRUE),
+       set_config('talentra.app_persona', 'RECRUITER', TRUE);
+SELECT pg_temp.expect_move('application1', 'WITHDRAWN', FALSE);
+SELECT pg_temp.expect_move('application1', 'OFFER_EXTENDED', TRUE);
+SELECT pg_temp.expect_move('application1', 'OFFER_ACCEPTED', FALSE);
+SELECT pg_temp.expect_move('application1', 'REJECTED', TRUE);
+SELECT pg_temp.expect_move('application1', 'SHORTLISTED', FALSE);
+SELECT set_config('talentra.app_user_id', pg_temp.id_of('candidate_user')::TEXT, TRUE),
+       set_config('talentra.app_persona', 'CANDIDATE', TRUE);
+
 DO $$
 BEGIN
     BEGIN

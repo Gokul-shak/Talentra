@@ -28,9 +28,28 @@ applications, organizations, user accounts, wallet ledger entries, and audit
 logs. The temporary restore database and dump were removed after verification.
 
 This validates a same-host logical backup/restore path and gives a local
-restore-time measurement only. It does not validate off-host backup survival,
-physical restore, production RTO/RPO, or point-in-time recovery. PITR was not
-available on this server (`archive_mode=off`, `archive_command` disabled).
+restore-time measurement only. It does not validate off-host backup survival or
+production RTO/RPO. Physical restore and point-in-time recovery are covered by
+the separate drill below.
+
+## Local Physical Restore and Point-in-Time Recovery Drill
+
+On 2026-12-22, `scripts/physical_restore_drill.py` passed on a separate local
+PostgreSQL 19 server holding only the demo data (77.8 MB for the whole server):
+
+| Step | Result |
+|---|---:|
+| Base backup (`pg_basebackup`) | 19.2 s |
+| Backup verification (`pg_verifybackup`) | 0.7 s |
+| Restore, including copy, WAL replay and promotion | 15.0 s |
+| Row counts in 8 key tables match the source | Yes |
+| Row written before the recovery point kept, row written after it absent | Yes |
+
+This proves the procedure, not the recovery time at production size: other checks
+ran on the machine at the same time, and the data was small. Repeat it on the
+full-size database before relying on an RTO. WAL was collected with
+`pg_receivewal`; continuous WAL archiving was off (`archive_mode=off`) on the main
+local server when checked on 2026-12-21.
 
 ---
 
@@ -256,13 +275,7 @@ echo "✅ Backup verification passed"
 
 # 3. Verify data integrity
 psql -U postgres -d talentra_staging -c "
-  SELECT 'wallet_integrity' as check,
-         count(*) as discrepancies
-  FROM subscriptions_payments.wallet w
-  LEFT JOIN subscriptions_payments.wallet_ledger l ON l.wallet_id = w.id
-  WHERE w.deleted_at IS NULL
-  GROUP BY w.id, w.balance
-  HAVING w.balance != COALESCE(SUM(l.amount), 0);
+  SELECT count(*) AS discrepancies FROM monitoring.wallet_integrity;
 "
 
 # 4. Performance baseline

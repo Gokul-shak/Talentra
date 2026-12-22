@@ -210,3 +210,12 @@ CREATE OR REPLACE TRIGGER trg_sess_rev_updated_at BEFORE UPDATE ON licences.sess
 CREATE OR REPLACE TRIGGER trg_login_history_append_only
     BEFORE UPDATE OR DELETE ON licences.login_history
     FOR EACH ROW EXECUTE FUNCTION public.fn_prevent_append_only_mutation();
+
+-- A user cannot have more active sessions than the licence allows devices (docket rule
+-- group 9). The default is 1 because that is valid for every device limit. Older licences
+-- that break the rule are lowered to their device limit; the audit trail records it.
+ALTER TABLE licences.subscription_licence ALTER COLUMN max_active_sessions_per_user SET DEFAULT 1;
+UPDATE licences.subscription_licence
+SET max_active_sessions_per_user = max_devices_per_user
+WHERE max_active_sessions_per_user > max_devices_per_user;
+SELECT public.fn_ensure_constraint('licences', 'subscription_licence', 'ck_sub_lic_sessions_within_devices', 'CHECK (max_active_sessions_per_user <= max_devices_per_user)');

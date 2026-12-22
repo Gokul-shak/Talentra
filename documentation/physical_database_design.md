@@ -39,7 +39,8 @@
 | Short Codes & Identifiers | `VARCHAR(32)` to `VARCHAR(100)` | Bounded storage; prevents unbounded strings in key columns |
 | Email Addresses | `VARCHAR(254)` + lowercase `CHECK` | RFC 5321 maximum email length; enforced lowercase |
 | Phone Numbers | `VARCHAR(16)` + E.164 `CHECK` | International E.164 standard (`+` + max 15 digits) |
-| Long-form Descriptions | `TEXT` | Unbounded job descriptions, bios, stack traces, templates |
+| Person Names | `VARCHAR(150)` | Any script; no assumption about word order |
+| Long-form Descriptions | `TEXT` + length `CHECK` | 4,000 characters; 20,000 for job descriptions, resume text, posts and templates; 100,000 for stack traces (`database/data_rules.sql`) |
 | Boolean Flags | `BOOLEAN NOT NULL DEFAULT ...` | Explicit non-null state prevents three-valued SQL logic bugs |
 | Calendar Dates | `DATE` | Birth dates, education/experience dates, invoice due dates |
 | Timestamps | `TIMESTAMPTZ NOT NULL DEFAULT NOW()` | Always stored in UTC internally by PostgreSQL |
@@ -66,12 +67,13 @@ Every table across all 11 schemas includes:
   - `licences.login_history`
   - `subscriptions.wallet_ledger`
   Protected by `BEFORE UPDATE OR DELETE` PostgreSQL triggers raising exceptions on mutation attempts.
-- **Hard-Delete / Lifecycle-Purge Junction & Ephemeral Tables:** Pure M:N junction tables (e.g., `job_work_type`, `role_permission`, `gig_request_skill`) and transient preference rows (`user_notification_preference`, `community_reaction`) may be hard-deleted cleanly or cascade when their parent is purged.
+- **Hard-Delete / Lifecycle-Purge Junction & Ephemeral Tables:** Pure M:N junction tables (e.g., `job_work_type`, `role_permission`, `gig_request_skill`) and transient preference rows (`user_notification_preference`, `community_reaction`) may be hard-deleted cleanly or cascade when their parent is purged. Every table's rule is in [table_lifecycle.md](table_lifecycle.md).
 
 ### 4.3 Candidate Data Retention & Purge Rules
 `profile.candidate` includes `last_active_at`, `deletion_requested_at`, and `scheduled_purge_at`:
-1. **Deletion on Request:** Setting `deletion_requested_at` schedules `scheduled_purge_at = deletion_requested_at + INTERVAL '30 days'` (grace window), soft-deletes the profile (`deleted_at`), revokes active sessions in `licences.user_session`, and triggers scheduled anonymisation/hard-purge of PII after the grace period while preserving de-identified `analytics.dim_candidate` aggregates and legally required financial invoices (`subscriptions.invoice`).
-2. **Inactivity Retention:** Accounts inactive beyond policy threshold (e.g., `last_active_at < NOW() - INTERVAL '24 months'`) are flagged for re-consent notification and, if unconfirmed, transitioned to soft-deleted/anonymised state via scheduled maintenance.
+1. **Deletion on Request:** `profile.fn_request_candidate_deletion` hides the profile from `v_active_candidate`, revokes sessions and schedules erasure in 30 days. Clearing both dates cancels it.
+2. **Inactivity:** `administration.fn_run_retention` schedules erasure in 30 days for candidates inactive for 24 months, and reports how many need a notice.
+3. **Erasure:** the same function erases whoever is due. What is deleted, overwritten and kept is in [table_lifecycle.md](table_lifecycle.md).
 
 ---
 
@@ -82,6 +84,7 @@ PostgreSQL enforces licence ceilings atomically on `INSERT` using row-level pess
 - `fn_enforce_licence_seat_limit()`: Locks `subscription_licence`, verifies active status and validity window, counts active seats (`revoked_at IS NULL`), and rejects allocation if `count >= max_users`.
 - `fn_enforce_device_limit()`: Locks `user_account` (and `subscription_licence` if bound), counts active devices (`is_active = TRUE AND revoked_at IS NULL`), and rejects registration if `count >= max_devices_per_user`.
 - `fn_enforce_session_limit()`: Locks `user_account` (and `subscription_licence` if bound), expires stale sessions (`expires_at <= NOW()`), counts active unrevoked sessions, and rejects login if `count >= max_active_sessions_per_user`.
+- `ck_sub_lic_sessions_within_devices`: `max_active_sessions_per_user` cannot exceed `max_devices_per_user`.
 
 ### 5.2 Non-Overlapping Subscription Periods (`subscriptions`)
 Using `btree_gist`, `subscriptions.subscription_period` defines:

@@ -27,6 +27,8 @@ VERIFICATION_FILES = {
         "queries/03_audit_verification.sql",
     "Access to applications and wallets":
         "queries/04_access_control_verification.sql",
+    "Data rules, module access, secrets, erasure, export and retention":
+        "queries/05_rules_and_lifecycle_verification.sql",
 }
 
 # Each query returns the objects that break the rule; no rows means a pass.

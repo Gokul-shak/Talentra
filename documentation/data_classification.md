@@ -52,8 +52,9 @@
 ## 4. Provisional Retention Defaults
 
 The following defaults are selected for local planning only. They are not legal
-advice, have not been approved for a jurisdiction, and are not implemented as
-automatic deletion jobs. Do not apply them to production data until legal and
+advice, have not been approved for a jurisdiction, and are not scheduled:
+`administration.fn_run_retention` implements the 90-day and candidate rows but nothing
+calls it. Do not apply them to production data until legal and
 product owners approve the schedule. A legal hold or statutory requirement
 takes precedence; retain only the minimum fields needed for that purpose.
 

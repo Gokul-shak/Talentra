@@ -71,6 +71,20 @@ The database **declaratively and procedurally enforces**:
 - **External Identity Providers (Google/LinkedIn/SAML):** `user_credential` stores `external_idp_provider` and `external_idp_subject_ref`, never IdP private keys or raw OAuth refresh secrets.
 - **External Gig Fulfilment & Payouts:** `gig_assignment` stores `external_fulfilment_provider`, `external_fulfilment_ref`, and `external_handoff_at`; `gig_earning_reference` stores `external_payout_ref` and reconciled amounts.
 
+### 3.3 Integration Boundary Decisions
+
+| Boundary | Source of truth | Stored here | If it is down | Duplicate events | Audit |
+|---|---|---|---|---|---|
+| Payment gateway | Gateway for payment status; Talentra for orders, invoices and wallet | References, status, amounts. No card or bank data | Order stays `PENDING`; no credit or entitlement is given until confirmed | Unique `order_reference`, gateway payment reference, refund reference, and one wallet credit per order | Every change to orders, invoices, refunds and wallets in `audit_log` |
+| Company registration and tax verification | Registry for validity; Talentra for the outcome | Vault token, masked number, country, type, status | Status stays `PENDING`; the organisation remains unverified | One row per organisation, identifier type and country; repeating a check sets the same status | `organisation_registration` audited; reviews in `organisation_verification_review` |
+| Identity verification | Verification service | **Not modelled for individuals.** Only organisations are verified | n/a | n/a | n/a |
+| Gig fulfilment | External system for progress and earnings; Talentra for the assignment | Handoff reference, status, gross, fee, net, payout reference | Assignment keeps its last status; earnings appear once reconciled (`reconciled_at`) | Unique `external_payout_ref`; one assignment per application | `external_handoff_at`, `reconciled_at` and row timestamps; not in `audit_log` |
+| Legacy job and candidate systems | Legacy until a record is migrated, then Talentra | **Nothing yet.** Migration is a separate requirement; it will need a source-system and source-key column with a unique constraint | Import waits; the platform does not depend on it | To be the unique source key | To be decided with the migration |
+| Email, SMS and messaging | Provider for delivery; Talentra for content and preferences | Status, provider reference, message text for 90 days | Row stays `QUEUED` and is retried; the in-app copy still works | The application checks `external_provider_msg_ref` before it updates | `notification_delivery`; removed by `fn_run_retention` |
+| Social sharing | External site | **Share events are not modelled** | Link fails outside the platform | n/a | n/a |
+| Maps and geolocation | Map service | City latitude and longitude | Existing coordinates are used | n/a | Not audited (public reference data) |
+| Company reviews and salary data | External provider | **Not modelled** (optional Tier 3) | n/a | n/a | n/a |
+
 ---
 
 ## 4. Deviations from Initial Docket & Risk Assessment

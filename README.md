@@ -94,8 +94,10 @@ to `SYNTH-JOB-` jobs. Run the hiring generator again afterwards to recreate thos
 - [Physical Database Design](documentation/physical_database_design.md)
 - [Schema Justification](documentation/schema_justification.md)
 - [Relationship Catalogue](documentation/relationship_catalogue.md)
-- [Data Dictionary (1,558 Columns)](documentation/data_dictionary.md)
-- [Foreign Key Deletion Rules (332 FKs)](documentation/foreign_key_deletion_rules.md)
+- [Data Dictionary (1,564 Columns)](documentation/data_dictionary.md)
+- [Nullable Columns](documentation/nullable_columns.md) — what an empty value means in each
+- [Table Lifecycle](documentation/table_lifecycle.md) — soft or hard delete per table, and candidate data retention
+- [Foreign Key Deletion Rules (338 FKs)](documentation/foreign_key_deletion_rules.md)
 - [Data Classification Policy](documentation/data_classification.md)
 - [Database Standards Compliance](documentation/database_standards_compliance.md)
 - [Diagram Conversion Guide](documentation/diagram_conversion_guide.md)
@@ -110,12 +112,18 @@ to `SYNTH-JOB-` jobs. Run the hiring generator again afterwards to recreate thos
 - [Performance Validation Script](scripts/performance_validation.py) — ten fixed queries with p50/p95/p99 and execution plans, saved as JSON
 - [Extrapolation Report](scripts/extrapolation_report.py) — projects to full scale from benchmarks measured at two or more dataset sizes
 - [Security Design Note](scripts/security_design_note.py) — runs the security checks against a database and lists classified columns per module
-- [Backup/Restore Test](scripts/backup_restore_test.py) — physical restore and PITR remain pending; full-size logical restore has been verified locally
+- [Index Justification](scripts/index_justification.py) — one index per module measured with and without it, plus partitioning (development database only)
+- [Backup/Restore Test](scripts/backup_restore_test.py) — logical backup and restore
+- [Physical Restore Drill](scripts/physical_restore_drill.py) — base backup, restore and point-in-time recovery on a second server, with timings
 - [Synthetic Data Generator](scripts/generate_synthetic_data.py) — resumable, batched user/candidate/skill data generation (supports 10M)
 - [Synthetic Hiring Data Generator](scripts/generate_synthetic_hiring_data.py) — resumable 100K-job/5M-application workload
-- [Partitioning Strategy](database/partitioning_strategy.sql) — native range/hash partition companions for audit, wallet ledger, candidates, and applications
+- [Partitioning Strategy](database/partitioning_strategy.sql) — native range/hash partition companions for audit, wallet ledger, notifications, candidate skills, and applications
 - [RLS Policies](database/rls_policies.sql) — row-level controls for user, candidate, application, wallet, and audit data
 - [RLS/Append-only Verification](queries/02_security_controls_verification.sql) — integration checks for candidate isolation and partitioned audit immutability
+- [Module RLS Policies](database/rls_policies_modules.sql) — read access for organisation, gig, licence, sourcing, billing and notification data
+- [Data Rules](database/data_rules.sql) — text lengths, record-type codes, content language
+- [Candidate Lifecycle](database/candidate_lifecycle.sql) — deletion request, erasure, export, retention
+- [Rules and Lifecycle Verification](queries/05_rules_and_lifecycle_verification.sql) — fails if any of the three above break
 - [Audit Triggers](database/audit_triggers.sql) — records sensitive changes, revocations and refused logins in `administration.audit_log`
 - [Audit Verification](queries/03_audit_verification.sql) — fails if auditing, redaction or session/device limits break
 - [Access Control Verification](queries/04_access_control_verification.sql) — fails if recruiters or wallet owners can change more than they should

@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS licences.subscription_licence (
     licence_key_code                VARCHAR(80) NOT NULL,
     max_users                       INTEGER NOT NULL,
     max_devices_per_user            INTEGER NOT NULL,
-    max_active_sessions_per_user    INTEGER NOT NULL DEFAULT 3,
+    max_active_sessions_per_user    INTEGER NOT NULL DEFAULT 1,
     licence_status_lookup_value_id  BIGINT NOT NULL,
     valid_from                      TIMESTAMPTZ NOT NULL,
     valid_until                     TIMESTAMPTZ NOT NULL,

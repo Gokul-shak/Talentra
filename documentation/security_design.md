@@ -65,6 +65,20 @@ Policies are in `database/rls_policies.sql` and are forced, so they also bind th
 | `subscriptions.wallet`, `subscriptions.wallet_ledger` | The owning user or organisation |
 | `administration.audit_log` | The actor |
 
+`database/rls_policies_modules.sql` gives read-only access to 29 more tables:
+
+| Module | Who sees a row |
+|--------|----------------|
+| Administration | Own consents and blocks. No application access to `user_credential` |
+| Organisation | Organisations: everyone. Members: colleagues. Registrations: billing managers, without the token |
+| Gig | Open requests and active workers: everyone. Applications and assignments: worker and requester. Earnings: worker |
+| Licences | Licence: members. Seats, devices, sessions, logins: own, without hashes |
+| Sourcing | Requesting organisation and the consultant; outreach also its recipient |
+| Subscriptions | The buyer, and members who can manage billing. Downloads: the organisation |
+| Notifications | Own deliveries, preferences, alerts and tickets |
+
+Membership in these policies is looked up in `organisation_member`, not taken from the session.
+
 `SUPER_ADMIN` sees every row. The partitioned companion tables are also covered; the
 application companion does not admit recruiters.
 
@@ -76,7 +90,8 @@ entry and the balance together. Owners can spend; only `SUPER_ADMIN` can add cre
 
 Known gaps:
 
-- The hiring team can set any status in any order, including accepting for the candidate.
+- The hiring team can skip steps, for example from screening to an offer. It cannot accept or
+  withdraw for the candidate, or reopen a closed application.
 - `SUPER_ADMIN`, `EMPLOYER_ADMIN` and `HIRING_MANAGER` are not in the `USER_PERSONA` lookup,
   so middleware must map account roles to them.
 
@@ -93,7 +108,7 @@ member cannot be assigned to another organisation's job.
 | ID | Threat | Impact | In place | Not in place |
 |----|--------|--------|----------|--------------|
 | **T001** | Spoofing: stolen credentials | HIGH | Hashed credentials and session tokens, session and device limits, revocation, login history | MFA (only an `mfa_enabled` flag exists), password history, breached-password checks |
-| **T002** | Tampering with applications, offers or payments | CRITICAL | Append-only audit log and wallet ledger, audit of changes, RLS, limits on candidate status changes | Order of hiring team status changes |
+| **T002** | Tampering with applications, offers or payments | CRITICAL | Append-only audit log and wallet ledger, audit of changes, RLS, limits on status changes by both sides | Fixed order of hiring steps |
 | **T003** | Repudiation of an action | HIGH | Audit log with actor, action, changed columns, time and hashed IP | Signatures, confirmation messages |
 | **T004** | Disclosure of personal data | CRITICAL | Forced RLS on the tables in 3.2, no application access to other tables, redacted audit snapshots | Column encryption, encrypted backups, masked non-production data, anonymised views |
 | **T005** | Denial of service | HIGH | Indexes for the main queries | Statement timeout, connection limits, rate limiting |
@@ -141,7 +156,7 @@ once the account's personal columns are cleared.
 
 | | No licence | With a licence |
 |---|---|---|
-| Active sessions per user | 5 | `max_active_sessions_per_user` (default 3) |
+| Active sessions per user | 5 | `max_active_sessions_per_user` (default 1; never above the device limit) |
 | Active devices per user | 5 | `max_devices_per_user` |
 
 ---
@@ -149,13 +164,14 @@ once the account's personal columns are cleared.
 ## 6. Data Retention & Deletion
 
 Provisional periods are in [data_classification.md](data_classification.md#4-provisional-retention-defaults).
-They are not approved, and no purge job exists.
+They are not approved, so `administration.fn_run_retention` exists but nothing schedules it.
 
 ### Erasure and Portability
 
-Neither is implemented. Erasure needs a function that clears the personal columns of an account
-and its candidate records, and an approved list of what must be kept. Portability needs an
-export of the same records.
+`database/candidate_lifecycle.sql` implements both. Candidates can request deletion and export
+their own data; only `SUPER_ADMIN` can erase. Each erasure and export is audited. What is kept
+is listed in [table_lifecycle.md](table_lifecycle.md) and still needs legal approval. Resume
+files are in object storage: the application must delete the keys that the function returns.
 
 ---
 
@@ -178,8 +194,8 @@ What the database contributes. None of these has been assessed.
 
 | Regulation | Supports | Missing |
 |------------|----------|---------|
-| **GDPR** | Consent records, classification, audit trail | Erasure, export, approved retention |
-| **India DPDP Act** | Consent records, audit trail | Erasure, breach alerting, approved retention |
+| **GDPR** | Consent records, classification, audit trail, erasure, export | Approved retention, a scheduled job |
+| **India DPDP Act** | Consent records, audit trail, erasure | Breach alerting, approved retention, a scheduled job |
 | **PCI-DSS** | No card or bank data stored, gateway references only | Scope assessment |
 | **ISO 27001** | Access control and audit logging in the database | MFA, encryption, operational procedures |
 
@@ -197,6 +213,7 @@ These run in CI, and `scripts/security_design_note.py` runs them against any ins
 - [x] Session and device limits without a licence (same file)
 - [x] Recruiter access to applications, including another organisation's (`queries/04_access_control_verification.sql`)
 - [x] Wallet balances change only through the ledger (same file)
+- [x] Module access, secrets, erasure, export and retention (`queries/05_rules_and_lifecycle_verification.sql`)
 - [ ] Session and device limits set by a licence
 
 ### 9.2 Manual Penetration Tests
