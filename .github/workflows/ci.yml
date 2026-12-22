@@ -344,6 +344,7 @@ jobs:
           python3 -m py_compile scripts/extrapolation_report.py
           python3 -m py_compile scripts/security_design_note.py
           python3 -m py_compile scripts/backup_restore_test.py
+          python3 -m py_compile scripts/run_query_set.py
           echo "✅ All Python scripts compile"
 
       - name: Check shell scripts
@@ -509,6 +510,8 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/01_seed_core.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/02_seed_demo.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/02_seed_demo.sql -v ON_ERROR_STOP=1 -q
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/03_seed_details.sql -v ON_ERROR_STOP=1 -q
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/03_seed_details.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Seed data loaded"
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f indexes/01_cross_module_indexes.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Cross-module indexes applied"
@@ -518,6 +521,8 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/03_audit_verification.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/04_access_control_verification.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/05_rules_and_lifecycle_verification.sql -v ON_ERROR_STOP=1 -q
+          pip install -q psycopg2-binary
+          PGHOST=localhost PGUSER=${{ env.PG_USER }} PGPASSWORD=${{ env.PG_PASSWORD }} PGDATABASE=${{ env.PG_DATABASE }} python3 scripts/run_query_set.py --modules-only
           echo "✅ Validation queries passed"
 
       - name: Generate test report

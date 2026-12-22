@@ -52,7 +52,13 @@ sourcing, payments, notifications and analytics. Load it into a development data
 psql -d talentra -v ON_ERROR_STOP=1 -f seed_data/02_seed_demo.sql
 ```
 
-Demo accounts cannot log in. Running the file again changes nothing.
+Then load the details: translations, qualifications, career history, interviews, offers and outcomes.
+
+```bash
+psql -d talentra -v ON_ERROR_STOP=1 -f seed_data/03_seed_details.sql
+```
+
+Demo accounts cannot log in. Running either file again changes nothing.
 
 ## Synthetic Test Data
 
@@ -95,6 +101,9 @@ to `SYNTH-JOB-` jobs. Run the hiring generator again afterwards to recreate thos
 - [Schema Justification](documentation/schema_justification.md)
 - [Relationship Catalogue](documentation/relationship_catalogue.md)
 - [Data Dictionary (1,564 Columns)](documentation/data_dictionary.md)
+- [Query Set and Results](documentation/query_results.md) — queries with recorded output and execution plans
+- [Seed Validation Report](documentation/seed_validation_report.md) — seeded data against the docket's rules
+- [Coverage Gap Register](documentation/coverage_gap_register.md) — what is not covered, and why
 - [Nullable Columns](documentation/nullable_columns.md) — what an empty value means in each
 - [Table Lifecycle](documentation/table_lifecycle.md) — soft or hard delete per table, and candidate data retention
 - [Foreign Key Deletion Rules (338 FKs)](documentation/foreign_key_deletion_rules.md)
@@ -124,6 +133,7 @@ to `SYNTH-JOB-` jobs. Run the hiring generator again afterwards to recreate thos
 - [Data Rules](database/data_rules.sql) — text lengths, record-type codes, content language
 - [Candidate Lifecycle](database/candidate_lifecycle.sql) — deletion request, erasure, export, retention
 - [Rules and Lifecycle Verification](queries/05_rules_and_lifecycle_verification.sql) — fails if any of the three above break
+- [Query Set Runner](scripts/run_query_set.py) — runs the fixed set, [module queries](queries/modules) and [seed validation](queries/06_seed_validation.sql), and writes the two reports below
 - [Audit Triggers](database/audit_triggers.sql) — records sensitive changes, revocations and refused logins in `administration.audit_log`
 - [Audit Verification](queries/03_audit_verification.sql) — fails if auditing, redaction or session/device limits break
 - [Access Control Verification](queries/04_access_control_verification.sql) — fails if recruiters or wallet owners can change more than they should

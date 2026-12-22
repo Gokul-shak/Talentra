@@ -15,7 +15,7 @@ Gaps are work still to do unless a reason for the deviation is given.
 | 5: Nullability and unknown values | Yes | Each nullable column is justified in [nullable_columns.md](nullable_columns.md). |
 | 6: Sensitive data classification | Yes | Every column is classified. Credentials, tokens and IPs are stored as hashes, tax identifiers as token plus masked value, and payment data as gateway references. The database does not encrypt columns: the docket accepts tokenisation or masking instead, and the application must tokenise before it writes. |
 | 7: Multilingual data | Yes | Translation tables and default-language fallback exist. `content_language_id` records the language of profiles, resumes, jobs, gigs, posts and tickets. Short notes, cover notes and reviews do not record it. |
-| 8: Naming of physical objects | Yes | Views `v_`, materialised views `mv_`, dimensions `dim_`, facts `fact_`, range partitions `<table>_YYYYMM`, hash partitions `<table>_p<nn>`. |
+| 8: Naming of physical objects | Yes | Deviation: the nine views in the `monitoring` schema have no `v_` prefix, because the schema name already sets them apart. Low risk. Elsewhere: views `v_`, materialised views `mv_`, dimensions `dim_`, facts `fact_`, range partitions `<table>_YYYYMM`, hash partitions `<table>_p<nn>`. |
 | Reserved keyword check | Yes | No column name is a reserved word in PostgreSQL 19 (`pg_get_keywords()`). MySQL is not a target. |
 | 9: Licensing, devices, and sessions | Yes | A licence cannot allow more sessions than devices (`ck_sub_lic_sessions_within_devices`). Refused sessions and devices are recorded when opened through `licences.fn_open_session` / `fn_register_device`. A direct `INSERT` is still refused, but its audit row is rolled back with the error. |
 | 10: Money, subscriptions, and history | Yes | Wallet ledger, view history and download history reject changes. `payment_order` is updated as its status moves; each change is kept in the audit trail. |
@@ -28,7 +28,9 @@ Gaps are work still to do unless a reason for the deviation is given.
 | Row-level security isolation | `queries/02_security_controls_verification.sql` (runs in CI) |
 | Recruiter and wallet permissions | `queries/04_access_control_verification.sql` (runs in CI) |
 | Data rules, module access, secrets, erasure, export, retention | `queries/05_rules_and_lifecycle_verification.sql` (runs in CI) |
-| All of the above, saved as JSON | `python scripts/security_design_note.py` |
+| Seeded data against each rule group | [seed_validation_report.md](seed_validation_report.md), from `python scripts/run_query_set.py` |
+| Fixed and module queries with output and plans | [query_results.md](query_results.md), same command |
+| Security checks above, saved as JSON | `python scripts/security_design_note.py` |
 | Gig windows cannot overlap for one worker | `ex_gig_assignment_no_overlap`; attempted and refused in `seed_data/02_seed_demo.sql` |
 | Audited tables and events | List in `database/audit_triggers.sql` |
 
@@ -65,12 +67,15 @@ The partitioned tables are companions, not the live tables. Measurements are in
 |---|---|---|
 | Approve retention periods, then schedule `administration.fn_run_retention` | Rule group 4 | Legal and product owners |
 | Verification of individuals' identity; social share events; legacy source keys | Section 6 | Decision: recorded as not modelled in [schema_justification.md](schema_justification.md) |
-| Sign-off below | B82 | Named owners |
+| Sign-off below | B82 | Each team member |
 
 ## Sign-off
 
-| Role | Name | Date |
+Gate 2 review (B82). Each member signs after checking that the seeded database, query set,
+performance evidence, backup and restore, and security note are complete.
+
+| Team member | Modules reviewed | Date |
 |------|------|------|
-| Database Architect | | |
-| Security Lead | | |
-| Engineering Lead | | |
+| | | |
+| | | |
+| | | |

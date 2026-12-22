@@ -126,13 +126,28 @@ full dataset will not fit in memory. A low R² with k near 0 means latency did n
 ### Reload of the main local database
 
 On 2026-12-22 the main local database was rebuilt with the current schema and generators:
-1,000,000 candidates, 3,000,000 candidate skills, 100,000 jobs and 5,000,000 applications
-(2,538 MB). All 20,000 intended duplicate profiles match their originals on name, date of
-birth, experience and expected salary. Names are Hindi (80,000), Tamil, Arabic and French
-(100,000 each) and Latin-script Indian (620,000). All six files in `queries/` passed.
+1,000,000 candidates, 3,000,000 candidate skills, 100,000 jobs and 5,000,000 applications, plus
+the demo data (2,545 MB). It holds 20,000 intended duplicate profiles and names in five
+scripts or languages. The hiring generator was corrected first: applications now always follow their
+job's publication, so they span 90 days instead of 365. The baseline table above was measured
+before that correction.
 
-Rerunning the ten queries there gave similar results to the table above; the slowest
-p95 values were Q09 at 393.7 ms, Q08 at 239.0 ms and Q02 at 238.2 ms.
+The ten queries, rerun on the corrected data, stay close to the baseline:
+
+| Query | p50 (ms) | p95 (ms) | p99 (ms) |
+|---|---:|---:|---:|
+| Q01_candidate_profile_with_skills | 0.53 | 0.97 | 1.15 |
+| Q02_candidate_search_by_skill | 177.00 | 283.87 | 347.30 |
+| Q03_job_search_by_role_and_salary | 3.67 | 5.62 | 6.70 |
+| Q04_job_title_keyword_search | 2.65 | 22.08 | 53.65 |
+| Q05_candidate_application_feed | 0.47 | 0.84 | 1.01 |
+| Q06_applicants_for_job | 0.31 | 0.51 | 1.01 |
+| Q07_recruiter_pipeline_by_organisation | 1.11 | 1.98 | 2.18 |
+| Q08_skill_supply_aggregate | 182.26 | 277.61 | 292.56 |
+| Q09_platform_application_funnel | 305.20 | 445.04 | 475.80 |
+| Q10_change_application_status | 0.51 | 1.25 | 1.52 |
+
+The full-scale projection was not remeasured on the corrected data.
 
 ## Index justification
 

@@ -567,7 +567,8 @@ def create_application_maps(cur, job_count, application_count):
         ON COMMIT PRESERVE ROWS AS
         SELECT
             row_number() OVER (ORDER BY jp.id) - 1 AS ordinal,
-            jp.id AS job_posting_id
+            jp.id AS job_posting_id,
+            jp.published_at
         FROM jobs_applications.job_posting jp
         WHERE jp.reference_code ~ '^SYNTH-JOB-[0-9]+$'
           AND jp.deleted_at IS NULL
@@ -651,10 +652,10 @@ def generate_application_batch(
             ],
             30000 + ((numbers.n * 37) %% 170000),
             'INR',
-            now() - ((numbers.n %% 365) * interval '1 day'),
-            now() - ((numbers.n %% 30) * interval '1 day'),
-            now() - ((numbers.n %% 365) * interval '1 day'),
-            now() - ((numbers.n %% 365) * interval '1 day'),
+            dates.applied_at,
+            dates.changed_at,
+            dates.applied_at,
+            dates.changed_at,
             candidates.user_account_id,
             candidates.user_account_id
         FROM generate_series(%s, %s) AS numbers(n)
@@ -667,6 +668,16 @@ def generate_application_batch(
               * params.job_count
               / params.application_count
           )::bigint
+        -- Published, then applied, then last changed: each falls between the one before and now.
+        CROSS JOIN LATERAL (
+            SELECT jobs.published_at
+                   + (now() - jobs.published_at) * ((numbers.n %% 365) / 365.0) AS applied_at
+        ) applied
+        CROSS JOIN LATERAL (
+            SELECT applied.applied_at,
+                   applied.applied_at
+                   + (now() - applied.applied_at) * ((numbers.n %% 30) / 30.0) AS changed_at
+        ) dates
         ON CONFLICT (job_posting_id, candidate_id)
             WHERE deleted_at IS NULL
         DO NOTHING

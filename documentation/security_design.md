@@ -34,6 +34,21 @@ The database does not encrypt any column. What is in place:
 Email, phone, names and salaries are stored in clear text, protected by grants and
 row-level security. Encrypting them is an open decision.
 
+Approach per module (B75 to B77):
+
+| Module | Personal or sensitive data | Approach |
+|---|---|---|
+| Administration | Email, phone, credentials, IP addresses, audit snapshots | Credentials and IPs hashed; snapshots redacted; email and phone in clear text |
+| Organisation | Tax and registration identifiers | Token plus masked value; the raw number is never stored |
+| Gig marketplace | Payout references, earnings | External reference only; no bank data |
+| Licences | Session tokens, device fingerprints, IP addresses, attempted email | Hashed; attempted email in clear text |
+| Sourcing | Links to candidates, outreach responses | No contact details copied; refers to the candidate by ID |
+| Subscriptions | Payment references, billing name and address | Gateway reference only; no card or bank data; billing details in clear text |
+| Notifications | Message text, support tickets | Clear text; message text removed after 90 days once retention is scheduled |
+| Profile, Jobs and Applications | Names, birth date, contacts, salaries, cover notes | Clear text; removed by `fn_erase_candidate` |
+| Analytics | None directly identifying | Names, email, phone and birth date are left out |
+| Master data | None | n/a |
+
 ---
 
 ## 3. Access Control Model
