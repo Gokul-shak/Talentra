@@ -47,7 +47,22 @@ SELECT public.fn_ensure_constraint('administration', 'consent_record', 'fk_conse
 SELECT public.fn_ensure_constraint('administration', 'consent_record', 'fk_consent_type', 'FOREIGN KEY (consent_type_lookup_value_id) REFERENCES master_data.lookup_value(id) ON UPDATE CASCADE ON DELETE RESTRICT');
 SELECT public.fn_ensure_constraint('administration', 'consent_record', 'fk_consent_channel', 'FOREIGN KEY (source_channel_lookup_value_id) REFERENCES master_data.lookup_value(id) ON UPDATE CASCADE ON DELETE RESTRICT');
 
-SELECT public.fn_ensure_constraint('administration', 'audit_log', 'fk_audit_log_actor', 'FOREIGN KEY (actor_user_account_id) REFERENCES administration.user_account(id) ON UPDATE CASCADE ON DELETE SET NULL');
+-- administration.audit_log is append-only, so SET NULL can never succeed: use RESTRICT and
+-- soft-delete the parent. Replace the constraint on databases installed earlier.
+DO $$
+DECLARE
+    v_name TEXT;
+BEGIN
+    FOR v_name IN
+        SELECT conname FROM pg_constraint
+        WHERE conrelid = 'administration.audit_log'::REGCLASS AND confdeltype = 'n'
+          AND conname IN ('fk_audit_log_actor')
+    LOOP
+        EXECUTE format('ALTER TABLE administration.audit_log DROP CONSTRAINT %I', v_name);
+    END LOOP;
+END;
+$$;
+SELECT public.fn_ensure_constraint('administration', 'audit_log', 'fk_audit_log_actor', 'FOREIGN KEY (actor_user_account_id) REFERENCES administration.user_account(id) ON UPDATE CASCADE ON DELETE RESTRICT');
 SELECT public.fn_ensure_constraint('administration', 'audit_log', 'fk_audit_log_action', 'FOREIGN KEY (action_lookup_value_id) REFERENCES master_data.lookup_value(id) ON UPDATE CASCADE ON DELETE RESTRICT');
 
 SELECT public.fn_ensure_constraint('administration', 'user_block', 'fk_user_block_blocker', 'FOREIGN KEY (blocker_user_account_id) REFERENCES administration.user_account(id) ON UPDATE CASCADE ON DELETE RESTRICT');

@@ -26,6 +26,7 @@ Gaps are work still to do unless a reason for the deviation is given.
 |---|---|
 | Audit trail, redaction, limits, append-only history | `queries/03_audit_verification.sql` (fails on any breach; runs in CI) |
 | Row-level security isolation | `queries/02_security_controls_verification.sql` (runs in CI) |
+| Both of the above, saved as JSON | `python scripts/security_design_note.py` |
 | Audited tables and events | List in `database/audit_triggers.sql` |
 
 Creation of accounts, organisations, candidates, applications and sessions is not
@@ -43,8 +44,15 @@ Earlier versions of this table listed these as done. They do not exist in the SQ
 - BRIN, covering (`INCLUDE`) and generated-column features
 - Row-level security on credentials, subscriptions, invoices, sourcing and organisation tables
 
-`scripts/security_design_note.py` prints "PASS" results that are typed into the
-script; it does not run any test. Do not use its output as evidence for B79.
+`scripts/security_design_note.py` now runs the checks it reports. Output saved by
+versions before 2026-12-22 was typed in, not measured; do not use it as evidence for B79.
+
+## Access policy gaps found on 2026-12-22
+
+- A recruiter can hard-delete applications to their organisation's jobs, but cannot update
+  their status: the policy's `USING` clause admits recruiters and its `WITH CHECK` does not.
+- A wallet owner can update `cached_balance` on their own wallet, and wallet changes are
+  not audited.
 
 ## Other open items
 

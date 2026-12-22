@@ -402,6 +402,18 @@ jobs:
           ")
           test "$counts" = "4|30"
 
+      - name: Reset candidates while applications exist, then regenerate
+        run: |
+          export PGPASSWORD=postgres
+          export PGHOST=localhost PGPORT=5432 PGDATABASE=talentra_test PGUSER=postgres
+          python3 scripts/generate_synthetic_data.py --users 10 --batch-size 10 --reset
+          python3 scripts/generate_synthetic_hiring_data.py --jobs 4 --applications 30 --organisations 2 --batch-size 7
+          counts=$(psql -At -v ON_ERROR_STOP=1 -c "
+            SELECT (SELECT count(*) FROM profile.candidate) || '|' ||
+                   (SELECT count(*) FROM jobs_applications.application);
+          ")
+          test "$counts" = "10|30"
+
   security-baseline:
     name: Security Baseline
     runs-on: ubuntu-latest

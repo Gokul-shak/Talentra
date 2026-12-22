@@ -1,28 +1,26 @@
 # Talentra — Security Design Document
 
-**Version:** 1.0  
-**Date:** 2026-12-18  
+**Version:** 1.1  
+**Date:** 2026-12-22  
 **Classification:** INTERNAL — SECURITY DESIGN
 
 ---
 
 ## 1. Overview
 
-This document describes the security architecture of the Talentra database, covering PII handling, access control, audit logging, encryption, and threat mitigations aligned with GDPR, India DPDP Act, PCI-DSS SAQ-A, and ISO 27001.
+This document describes the security controls in the Talentra database and states which are
+missing. **In place** means it exists in the SQL. **Not in place** means nothing in this
+repository provides it. No compliance certification or legal review has been done.
 
 ---
 
 ## 2. PII Handling Per Module
 
-### 2.1 Data Classification Matrix
+### 2.1 Data Classification
 
-| Classification | Modules | Examples | Planned encryption (not implemented, see 2.2) | Retention |
-|----------------|---------|----------|------------|-----------|
-| **PII-RESTRICTED** | administration, profile, jobs_applications, licences, sourcing | Email, phone, name, government ID, salary, resume | AES-256 (pgcrypto) | 7 years / 3 years anonymized |
-| **PII-FINANCIAL** | subscriptions_payments | Wallet balance, ledger, card tokens, billing address | AES-256 + tokenization | 7 years (regulatory) |
-| **PII-OPERATIONAL** | organisation, gig_marketplace, notifications | Org tax ID, contact info, message content | AES-256 (selective) | 3-7 years |
-| **ANALYTICAL** | analytics | Surrogate keys, buckets, aggregates | None (no direct PII) | 5 years rolling |
-| **PUBLIC** | master_data | Countries, skills, industries | None | Indefinite |
+Every column is classified Public, Internal, Personal or Sensitive in
+[data_dictionary.md](data_dictionary.md). The tiers, main personal fields and provisional
+retention periods are in [data_classification.md](data_classification.md).
 
 ### 2.2 Column-Level Protection
 
@@ -40,70 +38,61 @@ row-level security. Encrypting them is an open decision.
 
 ## 3. Access Control Model
 
-### 3.1 Persona-Based Roles
+### 3.1 Database Roles and Session Context
 
-| Role | Description | Default Schema Access |
-|------|-------------|----------------------|
-| `CANDIDATE` | Job seeker | Own profile, own applications, own wallet |
-| `RECRUITER` | Hiring team member | Org jobs, org applications, anonymized candidates |
-| `HIRING_MANAGER` | Hiring decision maker | Org jobs, org applications, interview feedback |
-| `ORG_ADMIN` | Organisation administrator | All org data, user management, billing |
-| `SUPER_ADMIN` | Platform administrator | All data, all schemas |
-| `ANALYST` | Business intelligence | Analytics warehouse (aggregated only) |
-| `SOURCER` | Talent sourcer | Sourcing module, anonymized candidates |
-| `FINANCE` | Finance team | Wallet ledgers, invoices, subscriptions |
+| Role | Access |
+|------|--------|
+| `talentra_app` | Read and write candidates, candidate skills, applications and wallets; read accounts, wallet ledger and audit log. Opens sessions and registers devices through functions. |
+| `talentra_readonly` | Read the same tables |
 
-### 3.2 Row-Level Security (RLS) Policies
+Neither role has any access to other tables, including credentials, invoices, subscriptions
+and sourcing. Grants must be added, with policies, before the application can use them.
 
-```sql
--- Example: Candidate sees only own data
-CREATE POLICY candidate_own_data ON profile.candidate
-  USING (user_account_id = current_setting('app.current_user_id')::bigint)
-  WITH CHECK (user_account_id = current_setting('app.current_user_id')::bigint);
+Personas are not database roles. Trusted middleware sets `talentra.app_user_id`,
+`talentra.app_persona` and `talentra.app_organisation_id` for each transaction. Anyone who can
+connect as `talentra_app` can set any value, so its credentials must stay private to middleware.
 
--- Example: Recruiter sees org-scoped applications
-CREATE POLICY recruiter_org_apps ON jobs_applications.application
-  USING (
-    job_posting_id IN (
-      SELECT id FROM jobs_applications.job_posting
-      WHERE organisation_id = current_setting('app.current_org_id')::bigint
-    )
-  );
+### 3.2 Row-Level Security (RLS)
 
--- Example: Analyst sees only analytics warehouse
-CREATE POLICY analyst_warehouse ON analytics.fact_application
-  USING (true)  -- No direct PII in warehouse
-  WITH CHECK (false);  -- Read-only
-```
+Policies are in `database/rls_policies.sql` and are forced, so they also bind the table owner
+(but not superusers).
 
-### 3.3 Composite Foreign Keys (Org Boundary Enforcement)
+| Table | Who sees a row |
+|-------|----------------|
+| `administration.user_account` | The user |
+| `profile.candidate`, `profile.candidate_skill` | The candidate |
+| `jobs_applications.application` | The candidate; active members of the job's organisation with persona `RECRUITER`, `EMPLOYER_ADMIN` or `HIRING_MANAGER` |
+| `subscriptions.wallet`, `subscriptions.wallet_ledger` | The owning user or organisation |
+| `administration.audit_log` | The actor |
 
-```sql
--- Recruiter must belong to same org as job posting
-ALTER TABLE organisation.recruiter
-  ADD CONSTRAINT fk_recruiter_org_user
-  FOREIGN KEY (organisation_id, user_account_id)
-  REFERENCES administration.user_account (organisation_id, id);
+`SUPER_ADMIN` sees every row. The partitioned companion tables are also covered; the
+application companion does not admit recruiters.
 
--- Application automatically scoped to org via job_posting
-ALTER TABLE jobs_applications.application
-  ADD CONSTRAINT fk_application_job_org
-  FOREIGN KEY (job_posting_id)
-  REFERENCES jobs_applications.job_posting (id);
-```
+Known gaps:
+
+- Recruiters can delete applications to their organisation's jobs but cannot update them.
+- Wallet owners can update their own `cached_balance`.
+- `SUPER_ADMIN`, `EMPLOYER_ADMIN` and `HIRING_MANAGER` are not in the `USER_PERSONA` lookup,
+  so middleware must map account roles to them.
+
+### 3.3 Organisation Boundary
+
+`jobs_applications.job_recruiter_assignment` has composite foreign keys on
+`(job_posting_id, organisation_id)` and `(organisation_member_id, organisation_id)`, so a
+member cannot be assigned to another organisation's job.
 
 ---
 
 ## 4. Threat Model (STRIDE)
 
-| Threat ID | Category | Description | Impact | Likelihood | Mitigation |
-|-----------|----------|-------------|--------|------------|------------|
-| **T001** | Spoofing | Stolen credentials used to impersonate user | HIGH | MEDIUM | MFA, device fingerprinting, session limits (3), password history (12), breach detection |
-| **T002** | Tampering | Unauthorized modification of applications/offers/payments | CRITICAL | LOW | Append-only audit_log, immutable wallet_ledger, RLS, CHECK constraints on status transitions |
-| **T003** | Repudiation | User denies performing action | HIGH | MEDIUM | Comprehensive audit_log (user, action, old/new, timestamp, IP), wallet ledger signatures, email/SMS confirmations |
-| **T004** | Info Disclosure | PII exposure via SQLi, excessive perms, backup theft | CRITICAL | MEDIUM | Parameterized queries only, RLS on all PII tables, column encryption, backup encryption, data masking in non-prod, anonymized views |
-| **T005** | DoS | Resource exhaustion via expensive queries, bulk inserts | HIGH | MEDIUM | Statement timeout (30s), connection limits (3/user), rate limiting at API gateway, partitioned tables, materialized views |
-| **T006** | Elevation of Privilege | Candidate accesses recruiter data; cross-org access | CRITICAL | LOW | Composite FKs enforce org boundary, RLS per persona, role hierarchy, SECURITY DEFINER functions for cross-boundary ops |
+| ID | Threat | Impact | In place | Not in place |
+|----|--------|--------|----------|--------------|
+| **T001** | Spoofing: stolen credentials | HIGH | Hashed credentials and session tokens, session and device limits, revocation, login history | MFA (only an `mfa_enabled` flag exists), password history, breached-password checks |
+| **T002** | Tampering with applications, offers or payments | CRITICAL | Append-only audit log and wallet ledger, audit of changes, RLS | Status transition rules; protection of `wallet.cached_balance` |
+| **T003** | Repudiation of an action | HIGH | Audit log with actor, action, changed columns, time and hashed IP | Signatures, confirmation messages |
+| **T004** | Disclosure of personal data | CRITICAL | Forced RLS on the tables in 3.2, no application access to other tables, redacted audit snapshots | Column encryption, encrypted backups, masked non-production data, anonymised views |
+| **T005** | Denial of service | HIGH | Indexes for the main queries | Statement timeout, connection limits, rate limiting |
+| **T006** | Elevation of privilege or cross-organisation access | CRITICAL | Membership check in the application policy, composite foreign keys in 3.3 | Database verification of the session persona |
 
 ---
 
@@ -117,154 +106,92 @@ accounts, organisations, candidates and applications.
 
 - Each row records the actor (`talentra.app_user_id`), action, table, record, time, and the
   changed columns. Changes with no actor record the database login.
-- Sensitive and contact values are replaced with `[REDACTED]`, so the trail shows that a
-  value changed but not what it was.
+- Credentials, contact details, names and pay are replaced with `[REDACTED]`, so the trail
+  shows that a value changed but not what it was. Payment, invoice and refund amounts are
+  kept, because they are the evidence a financial audit needs.
 - Session and device revocations are recorded as `REVOKE`. Refused logins are recorded as
   `LIMIT_EXCEEDED` by `licences.fn_open_session` and `licences.fn_register_device`.
 - `UPDATE`, `DELETE` and `TRUNCATE` are rejected, and the application role cannot insert.
 
 Verified by `queries/03_audit_verification.sql`.
 
-### 5.2 Immutable Wallet Ledger
+### 5.2 Append-only Tables
 
-```sql
-CREATE TABLE subscriptions_payments.wallet_ledger (
-    id BIGSERIAL PRIMARY KEY,
-    wallet_id BIGINT NOT NULL REFERENCES subscriptions_payments.wallet(id),
-    amount NUMERIC(19,4) NOT NULL,  -- Positive = credit, negative = debit
-    balance_after NUMERIC(19,4) NOT NULL,
-    transaction_type TEXT NOT NULL, -- CREDIT, DEBIT, REFUND, FEE, PAYOUT
-    reference_id TEXT,              -- External transaction ID
-    idempotency_key TEXT UNIQUE,    -- Prevents duplicate processing
-    description TEXT,
-    metadata JSONB,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    created_by BIGINT REFERENCES administration.user_account(id)
-) PARTITION BY RANGE (created_at);
+`subscriptions.wallet_ledger`, `administration.audit_log`, `licences.login_history` and
+`jobs_applications.application_status_history` reject every `UPDATE` and `DELETE`. Wallet
+corrections are new entries that reference the original in `reversal_of_ledger_id`.
 
--- No UPDATE/DELETE allowed
-CREATE TRIGGER trg_wallet_ledger_immutable
-BEFORE UPDATE OR DELETE ON subscriptions_payments.wallet_ledger
-FOR EACH ROW EXECUTE FUNCTION administration.fn_prevent_modification();
-```
+Profile view and download history reject direct changes but allow foreign-key actions.
 
-### 5.3 Soft Delete Pattern
+### 5.3 Deleting Accounts
 
-53 of the 118 tables implement soft delete:
-```sql
-deleted_at TIMESTAMPTZ  -- NULL = active, timestamp = deleted
-```
-- Partial unique indexes: `UNIQUE (email) WHERE deleted_at IS NULL`
-- RLS policies filter: `WHERE deleted_at IS NULL`
-- Anonymization after retention period (not hard delete)
+Accounts are soft-deleted by setting `deleted_at`. An account that appears in the audit log or
+login history cannot be hard-deleted: those foreign keys are `ON DELETE RESTRICT`, because the
+history cannot be changed. The remaining account ID links the history without naming anyone
+once the account's personal columns are cleared.
+
+53 of the 118 tables have `deleted_at`. RLS policies do not filter on it, so queries must.
+
+### 5.4 Session and Device Limits
+
+| | No licence | With a licence |
+|---|---|---|
+| Active sessions per user | 5 | `max_active_sessions_per_user` (default 3) |
+| Active devices per user | 5 | `max_devices_per_user` |
 
 ---
 
 ## 6. Data Retention & Deletion
 
-| Data Category | Retention | Deletion Method |
-|---------------|-----------|-----------------|
-| User accounts (active) | Indefinite | Soft delete → anonymize after 3 years |
-| Applications | 3 years | Soft delete → anonymize |
-| Wallet ledger | 7 years | Immutable (regulatory) |
-| Audit log | 7 years | Partition drop (pg_partman) |
-| Notifications | 90 days | Partition drop |
-| Sourced candidates | 2 years | Soft delete → anonymize |
-| Analytics warehouse | 5 years rolling | Partition drop |
+Provisional periods are in [data_classification.md](data_classification.md#4-provisional-retention-defaults).
+They are not approved, and no purge job exists.
 
-### Right to Erasure (GDPR Article 17)
+### Erasure and Portability
 
-> **Proposed, not implemented.** The function below is a sketch: it does not exist in the
-> database and refers to columns that are not in the schema.
-
-```sql
--- Anonymization function
-CREATE OR REPLACE FUNCTION administration.anonymize_candidate(p_candidate_id BIGINT)
-RETURNS VOID LANGUAGE plpgsql AS $$
-BEGIN
-  UPDATE profile.candidate SET
-    headline = 'Anonymized',
-    summary = NULL,
-    current_salary_min = NULL,
-    expected_salary_min = NULL,
-    preferred_locations = '[]'::jsonb,
-    profile_completion_score = 0,
-    is_actively_looking = false,
-    deleted_at = NOW()
-  WHERE id = p_candidate_id;
-
-  UPDATE administration.user_account SET
-    first_name = 'Anonymized',
-    last_name = 'User',
-    email = 'anonymized_' || p_candidate_id || '@deleted.local',
-    phone_e164 = NULL,
-    address_line = NULL,
-    government_id_hash = NULL,
-    deleted_at = NOW()
-  WHERE id = (SELECT user_account_id FROM profile.candidate WHERE id = p_candidate_id);
-END $$;
-```
-
-### Data Portability (GDPR Article 20)
-
-> **Proposed, not implemented.** The function below is a sketch: it does not exist in the
-> database and refers to columns that are not in the schema.
-
-```sql
-CREATE OR REPLACE FUNCTION profile.export_candidate_data(p_user_account_id BIGINT)
-RETURNS JSONB LANGUAGE plpgsql AS $$
-DECLARE
-  result JSONB;
-BEGIN
-  SELECT jsonb_build_object(
-    'profile', to_jsonb(c),
-    'skills', (SELECT jsonb_agg(to_jsonb(cs)) FROM profile.candidate_skill cs WHERE cs.candidate_id = c.id),
-    'experience', (SELECT jsonb_agg(to_jsonb(we)) FROM profile.work_experience we WHERE we.candidate_id = c.id),
-    'education', (SELECT jsonb_agg(to_jsonb(e)) FROM profile.education e WHERE e.candidate_id = c.id),
-    'applications', (SELECT jsonb_agg(to_jsonb(a)) FROM jobs_applications.application a WHERE a.candidate_id = c.id)
-  ) INTO result
-  FROM profile.candidate c
-  WHERE c.user_account_id = p_user_account_id;
-  RETURN result;
-END $$;
-```
+Neither is implemented. Erasure needs a function that clears the personal columns of an account
+and its candidate records, and an approved list of what must be kept. Portability needs an
+export of the same records.
 
 ---
 
 ## 7. Network & Transport Security
 
-| Control | Implementation |
-|---------|----------------|
-| TLS Version | TLS 1.3 enforced (`ssl_min_protocol_version = 'TLSv1.3'`) |
-| Certificate | Valid CA-signed cert, auto-renewal via cert-manager |
-| Client Cert Auth | Optional for admin connections |
-| Connection Encryption | `force_ssl = on` in postgresql.conf |
-| Network Isolation | Private subnet, security groups, no public IP |
+Nothing in this repository configures the server or network. A deployment needs at least:
+
+| Control | Setting |
+|---------|---------|
+| Encrypted connections | `ssl = on`, `ssl_min_protocol_version = 'TLSv1.3'` |
+| Refuse unencrypted clients | Only `hostssl` entries in `pg_hba.conf` |
+| Network isolation | Private subnet, no public address |
+| Storage and backups | Encrypted volumes and encrypted backup files |
 
 ---
 
 ## 8. Compliance Mapping
 
-| Regulation | Key Requirements | Talentra Implementation |
-|------------|------------------|------------------------|
-| **GDPR** | Lawful basis, consent, right to erasure, portability, DPO | Consent records, anonymization function, export function, DPO contact in docs |
-| **India DPDP Act** | Consent manager, data localization, breach notification (72h) | `administration.consent_record`, Mumbai region primary, audit_log alerts |
-| **PCI-DSS SAQ-A** | No PAN storage, tokenization, encryption | PSP tokenization only, `tokenized_details` encrypted, KMS-managed keys |
-| **ISO 27001** | A.8.2 Access control, A.8.3 MFA, A.12.4 Audit logging, A.13.2 Encryption | RLS + composite FKs, MFA enforcement, comprehensive audit_log, TLS 1.3 + AES-256 |
+What the database contributes. None of these has been assessed.
+
+| Regulation | Supports | Missing |
+|------------|----------|---------|
+| **GDPR** | Consent records, classification, audit trail | Erasure, export, approved retention |
+| **India DPDP Act** | Consent records, audit trail | Erasure, breach alerting, approved retention |
+| **PCI-DSS** | No card or bank data stored, gateway references only | Scope assessment |
+| **ISO 27001** | Access control and audit logging in the database | MFA, encryption, operational procedures |
 
 ---
 
 ## 9. Security Testing Checklist
 
-### 9.1 Automated Tests (CI/CD)
-- [ ] RLS policy enforcement (candidate cannot see other candidates)
-- [ ] Composite FK org boundary (recruiter from Org A cannot access Org B jobs)
-- [ ] Audit log completeness (all DML on PII tables creates audit entry)
-- [ ] Wallet ledger immutability (UPDATE/DELETE blocked)
-- [ ] Session limit enforcement (max 3 concurrent)
-- [ ] Device limit enforcement (max 5 registered)
-- [ ] Column encryption verification (ciphertext detected)
-- [ ] Anonymized view validation (no PII in `candidate_anonymized_view`)
+### 9.1 Automated Tests
+
+These run in CI, and `scripts/security_design_note.py` runs them against any installed database.
+
+- [x] A candidate sees only their own profile (`queries/02_security_controls_verification.sql`)
+- [x] Changes are audited and redacted (`queries/03_audit_verification.sql`)
+- [x] Audit log, wallet ledger, and view and download history reject changes (same file)
+- [x] Session and device limits without a licence (same file)
+- [ ] Recruiter access to another organisation's applications
+- [ ] Session and device limits set by a licence
 
 ### 9.2 Manual Penetration Tests
 - [ ] SQL injection attempts on all input parameters

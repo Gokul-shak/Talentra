@@ -74,7 +74,8 @@ Its `--reset` option deletes jobs with the reserved `SYNTH-JOB-` reference prefi
 and their applications; employer and taxonomy reference records are retained.
 
 Do not use synthetic emails or names as real PII. The candidate generator's `--reset`
-removes only records matching `synthetic.candidate.*@example.test`.
+removes only records matching `synthetic.candidate.*@example.test` and their applications
+to `SYNTH-JOB-` jobs. Run the hiring generator again afterwards to recreate those applications.
 
 ## Documentation Deliverables
 
@@ -97,7 +98,7 @@ removes only records matching `synthetic.candidate.*@example.test`.
 
 - [Performance Validation Script](scripts/performance_validation.py) — ten fixed queries with p50/p95/p99 and execution plans, saved as JSON
 - [Extrapolation Report](scripts/extrapolation_report.py) — projects to full scale from benchmarks measured at two or more dataset sizes
-- [Security Design Note](scripts/security_design_note.py) — PII per module, STRIDE threat model, audit tests
+- [Security Design Note](scripts/security_design_note.py) — runs the security checks against a database and lists classified columns per module
 - [Backup/Restore Test](scripts/backup_restore_test.py) — physical restore and PITR remain pending; full-size logical restore has been verified locally
 - [Synthetic Data Generator](scripts/generate_synthetic_data.py) — resumable, batched user/candidate/skill data generation (supports 10M)
 - [Synthetic Hiring Data Generator](scripts/generate_synthetic_hiring_data.py) — resumable 100K-job/5M-application workload

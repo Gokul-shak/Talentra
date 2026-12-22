@@ -27,7 +27,7 @@
 |---|---|---|---|
 | `administration.user_account` | `email`, `phone_e164` | **Personal** | Lowercase/E.164 validated; excluded from public views; encrypted in backups |
 | `administration.user_credential` | `password_hash`, `external_idp_subject_ref` | **Sensitive** | Adaptive password hash (Argon2id/bcrypt); never returned in API/views |
-| `administration.audit_log` | `before_snapshot`, `after_snapshot`, `ip_address_hash` | **Sensitive** | Append-only trigger; snapshots must strip secrets at app layer; hashed IP |
+| `administration.audit_log` | `before_snapshot`, `after_snapshot`, `ip_address_hash` | **Sensitive** | Append-only trigger; `fn_redact_snapshot` replaces credentials, contact, name, free-text profile and pay values with `[REDACTED]`; payment, invoice and refund amounts are kept as financial evidence; hashed IP |
 | `administration.consent_record` | `ip_address_hash` | **Personal** | Salted IP hash; immutable compliance proof |
 | `administration.system_error_log` | `stack_trace`, `request_context` | **Sensitive** | Internal ops only; sanitized before logging |
 | `organisation.organisation_registration` | `identifier_token`, `identifier_masked` | **Sensitive** | Tokenised vault reference + masked display only |

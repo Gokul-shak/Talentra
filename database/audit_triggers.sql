@@ -38,7 +38,8 @@ CREATE POLICY audit_log_owner_insert_policy ON administration.audit_log
 
 -- Values that must never be copied into the audit trail. The key is kept, so the
 -- trail shows that the column changed, and erasure requests do not need to
--- rewrite append-only history.
+-- rewrite append-only history. Payment, invoice and refund amounts are kept on
+-- purpose: they are the evidence a financial audit needs. Pay amounts are not.
 CREATE OR REPLACE FUNCTION administration.fn_redact_snapshot(p_row JSONB)
 RETURNS JSONB
 LANGUAGE sql

@@ -200,6 +200,49 @@ BEGIN
 END;
 $$;
 
+-- Wallet ledger entries cannot be changed or deleted.
+DO $$
+DECLARE
+    v_wallet    BIGINT;
+    v_statement TEXT;
+BEGIN
+    INSERT INTO subscriptions.wallet (user_account_id, currency_code)
+    SELECT user_id, 'INR' FROM audit_test RETURNING id INTO v_wallet;
+    INSERT INTO subscriptions.wallet_ledger
+        (wallet_id, entry_type_lookup_value_id, amount, direction, balance_after, currency_code)
+    SELECT v_wallet, any_lookup_id, 10, 'C', 10, 'INR' FROM audit_test;
+
+    FOREACH v_statement IN ARRAY ARRAY[
+        'UPDATE subscriptions.wallet_ledger SET amount = 1',
+        'DELETE FROM subscriptions.wallet_ledger'
+    ] LOOP
+        BEGIN
+            EXECUTE v_statement || ' WHERE wallet_id = ' || v_wallet;
+            RAISE EXCEPTION 'Wallet ledger accepted: %', v_statement;
+        EXCEPTION WHEN restrict_violation THEN NULL;
+        END;
+    END LOOP;
+END;
+$$;
+
+-- A foreign key must not try to change rows of a table that refuses every change.
+DO $$
+DECLARE
+    v_conflicts TEXT;
+BEGIN
+    SELECT string_agg(DISTINCT c.conrelid::REGCLASS || '.' || c.conname, ', ') INTO v_conflicts
+    FROM pg_constraint c
+    JOIN pg_trigger t ON t.tgrelid = c.conrelid
+    WHERE c.contype = 'f' AND c.confdeltype IN ('n', 'c', 'd')
+      AND t.tgfoid = 'public.fn_prevent_append_only_mutation'::REGPROC
+      AND t.tgtype & 8 = 8     -- fires on DELETE
+      AND t.tgqual IS NULL;    -- with no exemption for foreign-key actions
+    IF v_conflicts IS NOT NULL THEN
+        RAISE EXCEPTION 'Foreign keys conflict with append-only tables: %', v_conflicts;
+    END IF;
+END;
+$$;
+
 -- 9. The audit trail itself is append-only.
 DO $$
 DECLARE

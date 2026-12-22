@@ -160,6 +160,19 @@ def reset_synthetic_data(cur):
         """
         ALTER TABLE profile.candidate DISABLE TRIGGER trg_audit_row_change;
         ALTER TABLE administration.user_account DISABLE TRIGGER trg_audit_row_change;
+        ALTER TABLE jobs_applications.application DISABLE TRIGGER trg_audit_row_change;
+
+        -- Applications block candidate deletion. Only those on synthetic jobs are
+        -- removed; the hiring generator recreates them on its next run.
+        DELETE FROM jobs_applications.application a
+        USING jobs_applications.job_posting jp,
+              profile.candidate c,
+              administration.user_account ua
+        WHERE jp.id = a.job_posting_id
+          AND c.id = a.candidate_id
+          AND ua.id = c.user_account_id
+          AND jp.reference_code LIKE 'SYNTH-JOB-%'
+          AND ua.email LIKE 'synthetic.candidate.%@example.test';
 
         DELETE FROM profile.candidate_skill
         WHERE candidate_id IN (
@@ -181,6 +194,7 @@ def reset_synthetic_data(cur):
 
         ALTER TABLE profile.candidate ENABLE TRIGGER trg_audit_row_change;
         ALTER TABLE administration.user_account ENABLE TRIGGER trg_audit_row_change;
+        ALTER TABLE jobs_applications.application ENABLE TRIGGER trg_audit_row_change;
         """
     )
 

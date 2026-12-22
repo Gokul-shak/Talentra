@@ -171,9 +171,24 @@ SELECT public.fn_ensure_constraint('licences', 'user_session', 'fk_user_sess_dev
 SELECT public.fn_ensure_constraint('licences', 'user_session', 'fk_user_sess_rev_by', 'FOREIGN KEY (revoked_by_user_account_id) REFERENCES administration.user_account(id) ON UPDATE CASCADE ON DELETE SET NULL');
 SELECT public.fn_ensure_constraint('licences', 'user_session', 'fk_user_sess_rev_reason', 'FOREIGN KEY (revocation_reason_lookup_value_id) REFERENCES master_data.lookup_value(id) ON UPDATE CASCADE ON DELETE RESTRICT');
 
-SELECT public.fn_ensure_constraint('licences', 'login_history', 'fk_login_hist_user', 'FOREIGN KEY (user_account_id) REFERENCES administration.user_account(id) ON UPDATE CASCADE ON DELETE SET NULL');
-SELECT public.fn_ensure_constraint('licences', 'login_history', 'fk_login_hist_device', 'FOREIGN KEY (user_device_id) REFERENCES licences.user_device(id) ON UPDATE CASCADE ON DELETE SET NULL');
-SELECT public.fn_ensure_constraint('licences', 'login_history', 'fk_login_hist_sess', 'FOREIGN KEY (user_session_id) REFERENCES licences.user_session(id) ON UPDATE CASCADE ON DELETE SET NULL');
+-- licences.login_history is append-only, so SET NULL can never succeed: use RESTRICT and
+-- soft-delete the parent. Replace the constraint on databases installed earlier.
+DO $$
+DECLARE
+    v_name TEXT;
+BEGIN
+    FOR v_name IN
+        SELECT conname FROM pg_constraint
+        WHERE conrelid = 'licences.login_history'::REGCLASS AND confdeltype = 'n'
+          AND conname IN ('fk_login_hist_user', 'fk_login_hist_device', 'fk_login_hist_sess')
+    LOOP
+        EXECUTE format('ALTER TABLE licences.login_history DROP CONSTRAINT %I', v_name);
+    END LOOP;
+END;
+$$;
+SELECT public.fn_ensure_constraint('licences', 'login_history', 'fk_login_hist_user', 'FOREIGN KEY (user_account_id) REFERENCES administration.user_account(id) ON UPDATE CASCADE ON DELETE RESTRICT');
+SELECT public.fn_ensure_constraint('licences', 'login_history', 'fk_login_hist_device', 'FOREIGN KEY (user_device_id) REFERENCES licences.user_device(id) ON UPDATE CASCADE ON DELETE RESTRICT');
+SELECT public.fn_ensure_constraint('licences', 'login_history', 'fk_login_hist_sess', 'FOREIGN KEY (user_session_id) REFERENCES licences.user_session(id) ON UPDATE CASCADE ON DELETE RESTRICT');
 SELECT public.fn_ensure_constraint('licences', 'login_history', 'fk_login_hist_res_lkp', 'FOREIGN KEY (attempt_result_lookup_value_id) REFERENCES master_data.lookup_value(id) ON UPDATE CASCADE ON DELETE RESTRICT');
 
 SELECT public.fn_ensure_constraint('licences', 'session_revocation_event', 'fk_sess_rev_session', 'FOREIGN KEY (user_session_id) REFERENCES licences.user_session(id) ON UPDATE CASCADE ON DELETE CASCADE');
