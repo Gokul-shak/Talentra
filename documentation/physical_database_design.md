@@ -95,6 +95,9 @@ CONSTRAINT ex_subscription_period_no_overlap
 ```
 This mathematically guarantees two active/renewed periods for the same subscription can never overlap.
 
+`gig_marketplace.gig_assignment` uses the same technique (`ex_gig_assignment_no_overlap`) so that one
+gig worker cannot hold two assignments with overlapping windows. Setting `deleted_at` frees the window.
+
 ### 5.3 Recruiter-to-Company Isolation (`jobs_applications` + `organisation`)
 `jobs_applications.job_posting` carries `UNIQUE (id, organisation_id)` and `organisation.organisation_member` carries `UNIQUE (id, organisation_id)`. `jobs_applications.job_recruiter_assignment` enforces both composite foreign keys:
 - `FOREIGN KEY (job_posting_id, organisation_id) REFERENCES jobs_applications.job_posting(id, organisation_id)`

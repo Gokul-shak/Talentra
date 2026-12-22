@@ -242,7 +242,10 @@ RESET ROLE;
 DO $$
 BEGIN
     IF (SELECT count(*) FROM administration.audit_log
-        WHERE target_table_name = 'wallet' AND after_snapshot ? 'cached_balance'
+        WHERE target_table_name = 'wallet'
+          AND target_record_id = (SELECT id FROM subscriptions.wallet
+                                  WHERE user_account_id = pg_temp.id_of('candidate_user'))
+          AND after_snapshot ? 'cached_balance'
           AND before_snapshot ? 'cached_balance') <> 2 THEN
         RAISE EXCEPTION 'Wallet balance changes were not audited';
     END IF;

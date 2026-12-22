@@ -216,8 +216,20 @@ def generate_batch(cur, offset, batch_size):
     cur.execute(
         """
         WITH nums AS (
-            SELECT n
+            -- Every 50th profile repeats the person before it under a new email, so 2%%
+            -- of the data is known duplicates. All personal values derive from "person".
+            SELECT n, CASE WHEN n %% 50 = 0 THEN n - 1 ELSE n END AS person
             FROM generate_series(%s, %s) AS g(n)
+        ),
+        -- Six in ten people have Latin-script Indian names; the rest are split evenly
+        -- between Hindi, Tamil, Arabic and French.
+        names(script, first_names, last_names) AS (
+            VALUES
+                (0, ARRAY['आरव','दिया','कबीर','नेहा','रोहन','अनन्या','विवान'], ARRAY['शर्मा','वर्मा','गुप्ता','मिश्रा','जोशी']),
+                (1, ARRAY['கவின்','மலர்','அருண்','தேன்மொழி','இளவரசன்','நிலா','முகிலன்'], ARRAY['செல்வன்','முருகன்','ராஜன்','குமரன்','வேலன்']),
+                (2, ARRAY['ليلى','عمر','سارة','يوسف','مريم','خالد','نور'], ARRAY['حداد','منصور','خليل','ناصر','صالح']),
+                (3, ARRAY['Zoé','François','Hélène','Jérôme','Chloé','Benoît','Maëlle'], ARRAY['Lefèvre','Besançon','Moreau','Gauthier','Noël']),
+                (4, ARRAY['Asha','Rohan','Meera','Vikram','Kavya','Arjun','Divya'], ARRAY['Iyer','Kulkarni','Das','Reddy','Menon'])
         ),
         inserted AS (
             INSERT INTO administration.user_account
@@ -237,7 +249,7 @@ def generate_batch(cur, offset, batch_size):
         ),
         inserted_candidates AS (
             INSERT INTO profile.candidate
-            (user_account_id, first_name, last_name, headline,
+            (user_account_id, first_name, last_name, date_of_birth, headline,
              total_experience_months, current_city_id,
              expected_salary_amount, expected_salary_currency,
              availability_status_lookup_value_id,
@@ -248,12 +260,13 @@ def generate_batch(cur, offset, batch_size):
              registration_source_lookup_value_id)
         SELECT
             ua.id,
-            'Synthetic' || substr(md5(ua.email), 1, 6),
-            'User' || n.n::text,
+            names.first_names[n.person / 10 %% 7 + 1],
+            names.last_names[n.person / 70 %% 5 + 1],
+            DATE '1965-01-01' + (n.person::bigint * 7919 %% 14600)::int,
             'Synthetic test candidate',
-            ((n.n * 17) %% 300),
+            ((n.person::bigint * 17) %% 300),
             NULL,
-            (300000 + ((n.n::bigint * 730) %% 4700000))::numeric,
+            (300000 + ((n.person::bigint * 730) %% 4700000))::numeric,
             'INR',
             %s,
             ((n.n %% 100) < 75),
@@ -264,6 +277,7 @@ def generate_batch(cur, offset, batch_size):
         FROM inserted ua
         JOIN nums n
           ON ua.email = 'synthetic.candidate.' || lpad(n.n::text, 8, '0') || '@example.test'
+        JOIN names ON names.script = LEAST(n.person %% 10, 4)
             RETURNING id
         ),
         skill_pool AS (

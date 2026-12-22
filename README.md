@@ -43,6 +43,17 @@ documentation/                  # Logical, physical, compliance & data dictionar
    psql -U postgres -d talentra -v ON_ERROR_STOP=1 -f database/install_talentra.sql
    ```
 
+## Demo Data
+
+A small connected dataset covers every module: users, organisations, recruiters, gigs, licences,
+sourcing, payments, notifications and analytics. Load it into a development database only:
+
+```bash
+psql -d talentra -v ON_ERROR_STOP=1 -f seed_data/02_seed_demo.sql
+```
+
+Demo accounts cannot log in. Running the file again changes nothing.
+
 ## Synthetic Test Data
 
 The synthetic generator creates deterministic, non-personal test records without external datasets.

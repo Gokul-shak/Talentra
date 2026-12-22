@@ -75,3 +75,7 @@ CREATE OR REPLACE TRIGGER trg_gig_assign_updated_at BEFORE UPDATE ON gig_marketp
 CREATE OR REPLACE TRIGGER trg_gig_earn_updated_at BEFORE UPDATE ON gig_marketplace.gig_earning_reference FOR EACH ROW EXECUTE FUNCTION public.fn_set_updated_at();
 CREATE OR REPLACE TRIGGER trg_gig_pref_updated_at BEFORE UPDATE ON gig_marketplace.gig_preference_list FOR EACH ROW EXECUTE FUNCTION public.fn_set_updated_at();
 CREATE OR REPLACE TRIGGER trg_gig_rating_updated_at BEFORE UPDATE ON gig_marketplace.gig_rating FOR EACH ROW EXECUTE FUNCTION public.fn_set_updated_at();
+
+-- A gig worker cannot hold two assignments whose windows overlap (docket B35).
+-- Cancelling an assignment means setting deleted_at, which frees the window.
+SELECT public.fn_ensure_constraint('gig_marketplace', 'gig_assignment', 'ex_gig_assignment_no_overlap', 'EXCLUDE USING gist (gig_worker_profile_id WITH =, tstzrange(agreed_start_at, agreed_end_at, ''[)'') WITH &&) WHERE (deleted_at IS NULL)');

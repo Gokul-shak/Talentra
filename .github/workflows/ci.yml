@@ -201,6 +201,8 @@ jobs:
         run: |
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f database/install_talentra.sql -v ON_ERROR_STOP=1
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/01_seed_core.sql -v ON_ERROR_STOP=1
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/02_seed_demo.sql -v ON_ERROR_STOP=1
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/02_seed_demo.sql -v ON_ERROR_STOP=1
 
       - name: Run validation queries
         run: |
@@ -503,6 +505,8 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f database/install_talentra.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Schema installed"
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/01_seed_core.sql -v ON_ERROR_STOP=1 -q
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/02_seed_demo.sql -v ON_ERROR_STOP=1 -q
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/02_seed_demo.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Seed data loaded"
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f indexes/01_cross_module_indexes.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Cross-module indexes applied"

@@ -17,7 +17,7 @@ Gaps are work still to do unless a reason for the deviation is given.
 | 7: Multilingual data | Partial | Translation tables and default-language fallback exist. User-entered text (job descriptions, resumes, posts) does not record its language. |
 | 8: Naming of physical objects | Yes | Views `v_`, materialised views `mv_`, dimensions `dim_`, facts `fact_`, range partitions `<table>_YYYYMM`, hash partitions `<table>_p<nn>`. |
 | Reserved keyword check | Yes | No column name is a reserved word in PostgreSQL 19 (`pg_get_keywords()`). MySQL is not a target. |
-| 9: Licensing, devices, and sessions | Yes | Refused sessions and devices are recorded when opened through `licences.fn_open_session` / `fn_register_device`. A direct `INSERT` is still refused, but its audit row is rolled back with the error. |
+| 9: Licensing, devices, and sessions | Partial | A licence may allow more active sessions than devices, which the docket forbids: nothing ties `max_active_sessions_per_user` to `max_devices_per_user`. Refused sessions and devices are recorded when opened through `licences.fn_open_session` / `fn_register_device`. A direct `INSERT` is still refused, but its audit row is rolled back with the error. |
 | 10: Money, subscriptions, and history | Yes | Wallet ledger, view history and download history reject changes. `payment_order` is updated as its status moves; each change is kept in the audit trail. |
 
 ## Evidence
@@ -28,6 +28,7 @@ Gaps are work still to do unless a reason for the deviation is given.
 | Row-level security isolation | `queries/02_security_controls_verification.sql` (runs in CI) |
 | Recruiter and wallet permissions | `queries/04_access_control_verification.sql` (runs in CI) |
 | All of the above, saved as JSON | `python scripts/security_design_note.py` |
+| Gig windows cannot overlap for one worker | `ex_gig_assignment_no_overlap`; attempted and refused in `seed_data/02_seed_demo.sql` |
 | Audited tables and events | List in `database/audit_triggers.sql` |
 
 Creation of accounts, organisations, candidates, applications and sessions is not
@@ -52,8 +53,7 @@ versions before 2026-12-22 was typed in, not measured; do not use it as evidence
 
 | Item | Docket |
 |---|---|
-| Seed data for gig, licences, sourcing, subscriptions, notifications and shared items | B62–B64 |
-| Duplicate profiles and multilingual names in the candidate seed | B60 |
+| Reload the 1M-profile data so it has the duplicates and multilingual names the generator now makes | B60 |
 | One index per module with before-and-after timings | B71–B73 |
 | Restore from a physical backup; point-in-time recovery | B80 |
 | Cut over to the partitioned companion tables | B73 |
