@@ -208,6 +208,7 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/01_validation_and_reporting.sql -v ON_ERROR_STOP=1
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/02_security_controls_verification.sql -v ON_ERROR_STOP=1
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/03_audit_verification.sql -v ON_ERROR_STOP=1
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/04_access_control_verification.sql -v ON_ERROR_STOP=1
 
   cross-module-indexes:
     name: Cross-Module Indexes
@@ -463,9 +464,10 @@ jobs:
         run: |
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/02_security_controls_verification.sql -v ON_ERROR_STOP=1
 
-      - name: Verify audit trail, redaction and session/device limits
+      - name: Verify audit trail, limits and access to applications and wallets
         run: |
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/03_audit_verification.sql -v ON_ERROR_STOP=1
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/04_access_control_verification.sql -v ON_ERROR_STOP=1
 
   full-integration:
     name: Full Integration Test
@@ -508,6 +510,7 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/01_validation_and_reporting.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/02_security_controls_verification.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/03_audit_verification.sql -v ON_ERROR_STOP=1 -q
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/04_access_control_verification.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Validation queries passed"
 
       - name: Generate test report

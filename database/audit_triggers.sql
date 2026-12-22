@@ -189,6 +189,7 @@ BEGIN
             ('subscriptions.payment_order',             'INSERT OR UPDATE OR DELETE'),
             ('subscriptions.invoice',                   'INSERT OR UPDATE OR DELETE'),
             ('subscriptions.refund',                    'INSERT OR UPDATE OR DELETE'),
+            ('subscriptions.wallet',                    'INSERT OR UPDATE OR DELETE'),
             ('jobs_applications.job_offer',             'INSERT OR UPDATE OR DELETE'),
             -- High-volume tables: creation is already evidenced by created_at /
             -- created_by (and login_history for sessions).

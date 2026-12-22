@@ -42,7 +42,7 @@ row-level security. Encrypting them is an open decision.
 
 | Role | Access |
 |------|--------|
-| `talentra_app` | Read and write candidates, candidate skills, applications and wallets; read accounts, wallet ledger and audit log. Opens sessions and registers devices through functions. |
+| `talentra_app` | Read and write candidates, candidate skills and applications; open wallets with a zero balance; read accounts, wallets, wallet ledger and audit log. Opens sessions, registers devices and posts wallet entries through functions. |
 | `talentra_readonly` | Read the same tables |
 
 Neither role has any access to other tables, including credentials, invoices, subscriptions
@@ -68,10 +68,13 @@ Policies are in `database/rls_policies.sql` and are forced, so they also bind th
 `SUPER_ADMIN` sees every row. The partitioned companion tables are also covered; the
 application companion does not admit recruiters.
 
+The hiring team can change only the status of an application, and cannot delete it.
+Balances change only through `subscriptions.fn_post_wallet_entry`, which writes the ledger
+entry and the balance together. Owners can spend; only `SUPER_ADMIN` can add credit.
+
 Known gaps:
 
-- Recruiters can delete applications to their organisation's jobs but cannot update them.
-- Wallet owners can update their own `cached_balance`.
+- Candidates can set any status on their own application.
 - `SUPER_ADMIN`, `EMPLOYER_ADMIN` and `HIRING_MANAGER` are not in the `USER_PERSONA` lookup,
   so middleware must map account roles to them.
 
@@ -88,7 +91,7 @@ member cannot be assigned to another organisation's job.
 | ID | Threat | Impact | In place | Not in place |
 |----|--------|--------|----------|--------------|
 | **T001** | Spoofing: stolen credentials | HIGH | Hashed credentials and session tokens, session and device limits, revocation, login history | MFA (only an `mfa_enabled` flag exists), password history, breached-password checks |
-| **T002** | Tampering with applications, offers or payments | CRITICAL | Append-only audit log and wallet ledger, audit of changes, RLS | Status transition rules; protection of `wallet.cached_balance` |
+| **T002** | Tampering with applications, offers or payments | CRITICAL | Append-only audit log and wallet ledger, audit of changes, RLS | Status transition rules |
 | **T003** | Repudiation of an action | HIGH | Audit log with actor, action, changed columns, time and hashed IP | Signatures, confirmation messages |
 | **T004** | Disclosure of personal data | CRITICAL | Forced RLS on the tables in 3.2, no application access to other tables, redacted audit snapshots | Column encryption, encrypted backups, masked non-production data, anonymised views |
 | **T005** | Denial of service | HIGH | Indexes for the main queries | Statement timeout, connection limits, rate limiting |
@@ -100,7 +103,7 @@ member cannot be assigned to another organisation's job.
 
 ### 5.1 Audit Log
 
-`database/audit_triggers.sql` writes to `administration.audit_log` from 22 tables
+`database/audit_triggers.sql` writes to `administration.audit_log` from 23 tables
 covering access control, credentials, consent, licences, money, offers, and changes to
 accounts, organisations, candidates and applications.
 
@@ -190,7 +193,8 @@ These run in CI, and `scripts/security_design_note.py` runs them against any ins
 - [x] Changes are audited and redacted (`queries/03_audit_verification.sql`)
 - [x] Audit log, wallet ledger, and view and download history reject changes (same file)
 - [x] Session and device limits without a licence (same file)
-- [ ] Recruiter access to another organisation's applications
+- [x] Recruiter access to applications, including another organisation's (`queries/04_access_control_verification.sql`)
+- [x] Wallet balances change only through the ledger (same file)
 - [ ] Session and device limits set by a licence
 
 ### 9.2 Manual Penetration Tests

@@ -107,6 +107,7 @@ to `SYNTH-JOB-` jobs. Run the hiring generator again afterwards to recreate thos
 - [RLS/Append-only Verification](queries/02_security_controls_verification.sql) — integration checks for candidate isolation and partitioned audit immutability
 - [Audit Triggers](database/audit_triggers.sql) — records sensitive changes, revocations and refused logins in `administration.audit_log`
 - [Audit Verification](queries/03_audit_verification.sql) — fails if auditing, redaction or session/device limits break
+- [Access Control Verification](queries/04_access_control_verification.sql) — fails if recruiters or wallet owners can change more than they should
 - [Monitoring Views](database/monitoring_views.sql) — System health, table bloat, index usage, business metrics, wallet integrity
 
 The RLS policies expect authenticated middleware to set transaction-local

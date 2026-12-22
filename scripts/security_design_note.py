@@ -25,6 +25,8 @@ VERIFICATION_FILES = {
         "queries/02_security_controls_verification.sql",
     "Audit trail, redaction, session/device limits, append-only tables":
         "queries/03_audit_verification.sql",
+    "Access to applications and wallets":
+        "queries/04_access_control_verification.sql",
 }
 
 # Each query returns the objects that break the rule; no rows means a pass.
