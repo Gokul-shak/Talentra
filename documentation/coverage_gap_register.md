@@ -13,6 +13,14 @@ What the schema or the seeded data does not cover, and what was decided. Measure
 | Company reviews and salary benchmarks | Docket Tier 3 | Optional; not modelled |
 | Learned job recommendations, social graph, resume parsing by AI | [Competitive benchmark](competitive_benchmark.md) | Roadmap; the docket does not require them |
 
+## Access and speed limits
+
+| Limit | Effect | Next step |
+|---|---|---|
+| `talentra_app` cannot read `job_posting`, and candidate rows are visible only to the candidate and `SUPER_ADMIN` | Recruiters cannot search candidates or open jobs through the application login | Add grants and policies |
+| Benchmarks run as the administrator, who bypasses row-level security | Single checks with the rules on took 0.06 ms (a candidate's applications) and 1.7 ms (applicants for a job); the full set was not measured | Benchmark as `talentra_app` |
+| A query on `application` with no filter checks the rules on all 5 million rows | It takes tens of seconds | Always filter by candidate or job |
+
 ## Limits of the seeded data
 
 | Limit | Why | Effect |
