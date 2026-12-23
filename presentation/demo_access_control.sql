@@ -33,7 +33,7 @@ SELECT password_hash FROM administration.user_credential;
 ROLLBACK TO attempt;
 \set ON_ERROR_STOP on
 \echo
-\echo '4. A candidate: how many of the 120 demo applications can they see?'
+\echo '4. A candidate: how many demo applications can they see?'
 SELECT set_config('talentra.app_user_id', :'candidate', TRUE), set_config('talentra.app_persona', 'CANDIDATE', TRUE) \gset ignore_
 SELECT count(*) AS applications_visible, count(DISTINCT candidate_id) AS different_people
 FROM jobs_applications.application WHERE job_posting_id IN (:demo_jobs);

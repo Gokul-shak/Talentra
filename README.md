@@ -110,7 +110,8 @@ to `SYNTH-JOB-` jobs. Run the hiring generator again afterwards to recreate thos
 - [Schema Justification](documentation/schema_justification.md)
 - [Relationship Catalogue](documentation/relationship_catalogue.md)
 - [Data Dictionary (1,564 Columns)](documentation/data_dictionary.md)
-- [Panel Talk](presentation/Talentra_Panel_Talk.pptx) — 20-minute presentation with speaker notes and backup slides; [access control demo](presentation/demo_access_control.sql)
+- [Presentation](presentation/Talentra_Presentation.pptx) — 20-minute talk with speaker notes and backup slides; [access control demo](presentation/demo_access_control.sql)
+- [Detailed report](presentation/Talentra_Detailed_Report.pptx) — every module, all 13 diagrams and the KPI results
 - [Query Set and Results](documentation/query_results.md) — queries with recorded output and execution plans
 - [Seed Validation Report](documentation/seed_validation_report.md) — seeded data against the docket's rules
 - [Coverage Gap Register](documentation/coverage_gap_register.md) — what is not covered, and why
