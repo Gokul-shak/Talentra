@@ -239,7 +239,7 @@ WITH source AS (
         (user_account_id, first_name, last_name, headline, date_of_birth, current_city_id, total_experience_months,
          expected_salary_amount, expected_salary_currency, notice_period_days, availability_status_lookup_value_id,
          is_open_to_work, profile_visibility_lookup_value_id, profile_completion_score, last_active_at,
-         registration_source_lookup_value_id, content_language_id)
+         registration_source_lookup_value_id)
     SELECT pg_temp.d('user_candidate', n),
            (CASE b % 5
                 WHEN 0 THEN ARRAY['Asha', 'Rohan', 'Meera', 'Vikram']
@@ -257,9 +257,7 @@ WITH source AS (
            DATE '1985-01-15' + b * 97, pg_temp.d('city', b % 4 + 1), b * 4, 300000 + b * 15000, 'INR', b % 4 * 15,
            pg_temp.lv('AVAILABILITY_STATUS', (ARRAY['IMMEDIATELY', 'SHORT_NOTICE', 'NOT_LOOKING'])[b % 3 + 1]), b % 3 <> 2,
            pg_temp.lv('PROFILE_VISIBILITY', (ARRAY['PUBLIC', 'RECRUITERS_ONLY', 'PRIVATE'])[b % 3 + 1]), 50 + b % 50,
-           now() - n * interval '6 hours', pg_temp.lv('REGISTRATION_SOURCE', 'WEB'),
-           (SELECT id FROM master_data.language
-            WHERE deleted_at IS NULL AND iso_code = (ARRAY['en', 'hi', 'ta', 'ar', 'fr'])[b % 5 + 1])
+           now() - n * interval '6 hours', pg_temp.lv('REGISTRATION_SOURCE', 'WEB')
     FROM source
     RETURNING id, user_account_id
 )
@@ -308,12 +306,11 @@ BEGIN
         INSERT INTO jobs_applications.job_posting
             (organisation_id, hiring_manager_user_account_id, job_role_id, industry_id, employment_type_id, primary_city_id, title,
              reference_code, description, vacancy_count, min_salary_amount, max_salary_amount, salary_currency,
-             is_open_to_consultants, publishing_status_lookup_value_id, published_at, content_language_id)
+             is_open_to_consultants, publishing_status_lookup_value_id, published_at)
         SELECT pg_temp.d('org', v_org), pg_temp.d('user_recruiter', v_org * 2 - 1), r.id, pg_temp.d('industry', v_org), et.id,
                pg_temp.d('city', (v_org - 1) % 4 + 1), CASE WHEN i > 5 THEN 'Senior ' ELSE '' END || r.name, 'DEMO-JOB-' || i,
                'Demo requirement for ' || r.name || '.', i % 3 + 1, 300000 + i * 20000, 500000 + i * 30000, 'INR',
-               i % 2 = 1, pg_temp.lv('PUBLISHING_STATUS', 'PUBLISHED'), now() - interval '45 days',
-               (SELECT id FROM master_data.language WHERE deleted_at IS NULL AND iso_code = 'en')
+               i % 2 = 1, pg_temp.lv('PUBLISHING_STATUS', 'PUBLISHED'), now() - interval '45 days'
         FROM master_data.job_role r
         JOIN master_data.employment_type et ON et.code = CASE WHEN i % 2 = 0 THEN 'CONTRACT' ELSE 'FULL_TIME' END AND et.deleted_at IS NULL
         WHERE r.id = pg_temp.d('job_role', v_org)
