@@ -801,7 +801,7 @@ BEGIN
                 pg_temp.d('user_admin', 1), pg_temp.lv('SUPPORT_CATEGORY', CASE WHEN i <= 2 THEN 'BILLING' ELSE 'ACCOUNT' END),
                 pg_temp.lv('TICKET_PRIORITY', CASE WHEN i = 1 THEN 'HIGH' ELSE 'NORMAL' END),
                 pg_temp.lv('TICKET_STATUS', (ARRAY['OPEN', 'IN_PROGRESS', 'RESOLVED', 'RESOLVED', 'OPEN'])[i]), 'Demo ticket ' || i, 'Example support request.',
-                CASE WHEN i IN (3, 4) THEN 'Explained the setting to the user.' END, CASE WHEN i IN (3, 4) THEN now() - interval '1 day' END);
+CASE WHEN i IN (3, 4) THEN 'Explained the setting to the user.' END, CASE WHEN i IN (3, 4) THEN now() - interval '1 day' END);
 
         INSERT INTO profile.candidate_referral
             (referrer_user_account_id, referred_candidate_id, referred_email, referral_code, referral_status_lookup_value_id, referred_at, converted_at)
