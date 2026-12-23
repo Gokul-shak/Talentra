@@ -28,4 +28,4 @@ GROUP BY l.id, d.user_account_id HAVING count(*) > l.max_devices_per_user
 UNION ALL
 SELECT 'sessions', l.id, s.user_account_id FROM licences.subscription_licence l
 JOIN licences.user_session s ON s.subscription_licence_id = l.id AND s.is_active AND s.revoked_at IS NULL AND s.expires_at > now()
-GROUP BY l.id, s.user_account_id HAVING count(*) > l.max_devices_per_user;
+GROUP BY l.id, s.user_account_id HAVING count(*) > l.max_active_sessions_per_user;

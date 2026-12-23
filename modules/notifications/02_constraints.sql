@@ -6,6 +6,7 @@
 SELECT public.fn_ensure_constraint('notifications', 'job_alert_preference', 'ck_job_alert_sal_curr', 'CHECK ((min_salary_amount IS NULL AND salary_currency IS NULL) OR (min_salary_amount IS NOT NULL AND min_salary_amount >= 0 AND salary_currency ~ ''^[A-Z]{3}$''))');
 SELECT public.fn_ensure_constraint('notifications', 'community_post', 'ck_comm_post_no_self_parent', 'CHECK (parent_post_id IS NULL OR parent_post_id <> id)');
 SELECT public.fn_ensure_constraint('notifications', 'notification_delivery', 'ck_notif_deliv_read_after', 'CHECK (read_at IS NULL OR sent_at IS NULL OR read_at >= sent_at)');
+SELECT public.fn_ensure_constraint('notifications', 'support_ticket', 'ck_support_ticket_resolved_after', 'CHECK (resolved_at IS NULL OR resolved_at >= created_at)');
 
 -- Unique constraints
 SELECT public.fn_ensure_constraint('notifications', 'user_notification_preference', 'uq_user_notif_pref_triplet', 'UNIQUE (user_account_id, notification_type_lookup_value_id, channel_lookup_value_id)');

@@ -79,7 +79,7 @@ SELECT count(*) FROM pg_class c WHERE relkind IN ('v', 'm') AND relnamespace::RE
 
 -- name: 9 | Users with more active sessions than allowed devices
 SELECT count(*) FROM (SELECT 1 FROM licences.user_session s JOIN licences.subscription_licence l ON l.id = s.subscription_licence_id
-    WHERE s.is_active AND s.revoked_at IS NULL AND s.expires_at > now() GROUP BY l.id, s.user_account_id HAVING count(*) > l.max_devices_per_user) x;
+    WHERE s.is_active AND s.revoked_at IS NULL AND s.expires_at > now() GROUP BY l.id, s.user_account_id HAVING count(*) > l.max_active_sessions_per_user) x;
 
 -- name: 10 | Wallet balances that differ from the ledger
 SELECT count(*) FROM monitoring.v_wallet_integrity;
