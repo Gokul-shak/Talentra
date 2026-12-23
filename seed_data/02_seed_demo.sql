@@ -928,7 +928,7 @@ BEGIN
         EXECUTE format('SELECT EXISTS (SELECT 1 FROM %s)', v_table) INTO v_has_row;
         IF NOT v_has_row THEN RAISE EXCEPTION 'Demo data left % empty', v_table; END IF;
     END LOOP;
-    IF EXISTS (SELECT 1 FROM monitoring.wallet_integrity) THEN
+    IF EXISTS (SELECT 1 FROM monitoring.v_wallet_integrity) THEN
         RAISE EXCEPTION 'A wallet balance does not match its ledger';
     END IF;
     IF (SELECT count(*) FROM analytics.fact_application_pipeline f JOIN demo d ON d.kind = 'application' AND d.id = f.source_application_id)

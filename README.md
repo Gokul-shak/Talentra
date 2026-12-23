@@ -60,6 +60,15 @@ psql -d talentra -v ON_ERROR_STOP=1 -f seed_data/03_seed_details.sql
 
 Demo accounts cannot log in. Running either file again changes nothing.
 
+To show a healthy platform in the KPI report, optionally load a third file, then measure the KPIs.
+It adds new fictional events, such as accepted offers and resolved tickets, so the higher scores
+show that the KPIs respond, not that performance improved. Say so wherever you show them.
+
+```bash
+psql -d talentra -v ON_ERROR_STOP=1 -f seed_data/04_seed_healthy_demo.sql
+psql -d talentra -f queries/07_kpi_scorecard.sql
+```
+
 ## Synthetic Test Data
 
 The synthetic generator creates deterministic, non-personal test records without external datasets.
@@ -138,6 +147,9 @@ to `SYNTH-JOB-` jobs. Run the hiring generator again afterwards to recreate thos
 - [Audit Triggers](database/audit_triggers.sql) — records sensitive changes, revocations and refused logins in `administration.audit_log`
 - [Audit Verification](queries/03_audit_verification.sql) — fails if auditing, redaction or session/device limits break
 - [Access Control Verification](queries/04_access_control_verification.sql) — fails if recruiters or wallet owners can change more than they should
+- [Report Refresh](database/analytics_refresh.sql) — loads the analytics tables and refreshes the three report views; [schedule it nightly](scripts/schedule_report_refresh.ps1)
+- [Continuous Backup](scripts/continuous_backup.ps1) — turns on WAL archiving on a local Windows server and takes full backups
+- [KPI Scorecard](queries/07_kpi_scorecard.sql) — measures and rates the 25 business KPIs
 - [Monitoring Views](database/monitoring_views.sql) — System health, table bloat, index usage, business metrics, wallet integrity
 
 The RLS policies expect authenticated middleware to set transaction-local

@@ -22,6 +22,6 @@ ORDER BY l.wallet_id, l.id LIMIT 10;
 
 -- name: Wallets that differ from their ledger, or invoices that do not add up
 -- expect: none
-SELECT 'wallet' AS problem, wallet_id AS id FROM monitoring.wallet_integrity
+SELECT 'wallet' AS problem, wallet_id AS id FROM monitoring.v_wallet_integrity
 UNION ALL
 SELECT 'invoice', id FROM subscriptions.invoice WHERE total_amount <> subtotal_amount + tax_amount;

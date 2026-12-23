@@ -40,7 +40,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_mv_monthly_funnel_grain
     ON analytics.mv_monthly_hiring_funnel (year_number, month_number, industry_name, employment_type_name, stage_code);
 
 -- Materialized View 2: Organisation Recruitment KPI Summary
-CREATE MATERIALIZED VIEW IF NOT EXISTS analytics.mv_organisation_recruitment_kpi AS
+-- Snapshots hold totals to date, so only each job's latest one counts. Dropped first so
+-- that older databases, whose version added up every snapshot, get this definition.
+DROP MATERIALIZED VIEW IF EXISTS analytics.mv_organisation_recruitment_kpi;
+CREATE MATERIALIZED VIEW analytics.mv_organisation_recruitment_kpi AS
 SELECT
     o.source_organisation_id,
     o.legal_name,
@@ -54,7 +57,12 @@ SELECT
     COALESCE(SUM(f.hires_count), 0) AS total_hires,
     ROUND(AVG(f.avg_time_to_hire_days), 2) AS avg_time_to_hire_days
 FROM analytics.dim_organisation o
-LEFT JOIN analytics.fact_job_demand f ON f.dim_organisation_id = o.id
+LEFT JOIN (
+    SELECT DISTINCT ON (jd.dim_job_posting_id) jd.*
+    FROM analytics.fact_job_demand jd
+    JOIN analytics.dim_date d ON d.id = jd.date_id
+    ORDER BY jd.dim_job_posting_id, d.full_date DESC
+) f ON f.dim_organisation_id = o.id
 GROUP BY o.source_organisation_id, o.legal_name, o.industry_name;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_mv_org_kpi_org

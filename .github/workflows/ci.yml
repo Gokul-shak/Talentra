@@ -512,6 +512,9 @@ jobs:
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/02_seed_demo.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/03_seed_details.sql -v ON_ERROR_STOP=1 -q
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/03_seed_details.sql -v ON_ERROR_STOP=1 -q
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/04_seed_healthy_demo.sql -v ON_ERROR_STOP=1 -q
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f seed_data/04_seed_healthy_demo.sql -v ON_ERROR_STOP=1 -q
+          PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f queries/07_kpi_scorecard.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Seed data loaded"
           PGPASSWORD=${{ env.PG_PASSWORD }} psql -h localhost -U ${{ env.PG_USER }} -d ${{ env.PG_DATABASE }} -f indexes/01_cross_module_indexes.sql -v ON_ERROR_STOP=1 -q
           echo "✅ Cross-module indexes applied"

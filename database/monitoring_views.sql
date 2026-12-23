@@ -4,7 +4,18 @@
 CREATE SCHEMA IF NOT EXISTS monitoring;
 CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 
-CREATE OR REPLACE VIEW monitoring.system_health AS
+-- Older databases have these views without the v_ prefix (docket rule 8).
+ALTER VIEW IF EXISTS monitoring.audit_volume RENAME TO v_audit_volume;
+ALTER VIEW IF EXISTS monitoring.business_metrics RENAME TO v_business_metrics;
+ALTER VIEW IF EXISTS monitoring.index_usage RENAME TO v_index_usage;
+ALTER VIEW IF EXISTS monitoring.mv_refresh_status RENAME TO v_mv_refresh_status;
+ALTER VIEW IF EXISTS monitoring.partition_health RENAME TO v_partition_health;
+ALTER VIEW IF EXISTS monitoring.slow_queries RENAME TO v_slow_queries;
+ALTER VIEW IF EXISTS monitoring.system_health RENAME TO v_system_health;
+ALTER VIEW IF EXISTS monitoring.table_sizes RENAME TO v_table_sizes;
+ALTER VIEW IF EXISTS monitoring.wallet_integrity RENAME TO v_wallet_integrity;
+
+CREATE OR REPLACE VIEW monitoring.v_system_health AS
 SELECT
     current_database() AS database_name,
     now() AS check_time,
@@ -17,7 +28,7 @@ SELECT
        AND query_start IS NOT NULL
        AND now() - query_start > interval '30 seconds') AS long_running_queries;
 
-CREATE OR REPLACE VIEW monitoring.table_sizes AS
+CREATE OR REPLACE VIEW monitoring.v_table_sizes AS
 SELECT
     n.nspname AS schema_name,
     c.relname AS table_name,
@@ -36,7 +47,7 @@ WHERE n.nspname IN (
   AND c.relkind IN ('r', 'p')
 ORDER BY pg_total_relation_size(c.oid) DESC;
 
-CREATE OR REPLACE VIEW monitoring.index_usage AS
+CREATE OR REPLACE VIEW monitoring.v_index_usage AS
 SELECT
     n.nspname AS schema_name,
     c.relname AS table_name,
@@ -65,7 +76,7 @@ WHERE n.nspname IN (
   AND NOT ix.indisprimary
 ORDER BY pg_relation_size(i.oid) DESC;
 
-CREATE OR REPLACE VIEW monitoring.slow_queries AS
+CREATE OR REPLACE VIEW monitoring.v_slow_queries AS
 SELECT
     queryid,
     left(query, 200) AS query_preview,
@@ -84,7 +95,7 @@ WHERE calls > 10
 ORDER BY mean_exec_time DESC
 LIMIT 50;
 
-CREATE OR REPLACE VIEW monitoring.partition_health AS
+CREATE OR REPLACE VIEW monitoring.v_partition_health AS
 SELECT
     parent_ns.nspname AS parent_schema,
     parent.relname AS parent_table,
@@ -105,7 +116,7 @@ WHERE parent.relname IN (
 )
 ORDER BY pg_total_relation_size(partition.oid) DESC;
 
-CREATE OR REPLACE VIEW monitoring.business_metrics AS
+CREATE OR REPLACE VIEW monitoring.v_business_metrics AS
 SELECT
     now() AS snapshot_time,
     (SELECT count(*) FROM profile.candidate WHERE deleted_at IS NULL) AS active_candidates,
@@ -118,7 +129,7 @@ SELECT
     (SELECT count(*) FROM gig_marketplace.gig_request WHERE deleted_at IS NULL) AS active_gig_requests,
     (SELECT count(*) FROM gig_marketplace.gig_assignment WHERE deleted_at IS NULL) AS active_gig_assignments;
 
-CREATE OR REPLACE VIEW monitoring.wallet_integrity AS
+CREATE OR REPLACE VIEW monitoring.v_wallet_integrity AS
 SELECT
     w.id AS wallet_id,
     w.cached_balance AS current_balance,
@@ -157,7 +168,7 @@ HAVING w.cached_balance != coalesce(
     0
 );
 
-CREATE OR REPLACE VIEW monitoring.audit_volume AS
+CREATE OR REPLACE VIEW monitoring.v_audit_volume AS
 SELECT
     date_trunc('hour', occurred_at) AS hour_bucket,
     action_lookup_value_id,
@@ -169,12 +180,15 @@ WHERE occurred_at > now() - interval '24 hours'
 GROUP BY 1, 2, 3
 ORDER BY 1 DESC;
 
-CREATE OR REPLACE VIEW monitoring.mv_refresh_status AS
+CREATE OR REPLACE VIEW monitoring.v_mv_refresh_status AS
 SELECT
     n.nspname AS schema_name,
     c.relname AS mv_name,
     pg_size_pretty(pg_total_relation_size(c.oid)) AS size,
-    c.reltuples::bigint AS estimated_rows
+    c.reltuples::bigint AS estimated_rows,
+    -- Every run of analytics.fn_refresh_reports writes today's job snapshot.
+    (SELECT max(updated_at) FROM analytics.fact_job_demand) AS last_loaded_at,
+    coalesce((SELECT max(updated_at) FROM analytics.fact_job_demand) < now() - interval '25 hours', TRUE) AS is_overdue
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'analytics'

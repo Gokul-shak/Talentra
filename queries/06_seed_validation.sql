@@ -82,7 +82,7 @@ SELECT count(*) FROM (SELECT 1 FROM licences.user_session s JOIN licences.subscr
     WHERE s.is_active AND s.revoked_at IS NULL AND s.expires_at > now() GROUP BY l.id, s.user_account_id HAVING count(*) > l.max_devices_per_user) x;
 
 -- name: 10 | Wallet balances that differ from the ledger
-SELECT count(*) FROM monitoring.wallet_integrity;
+SELECT count(*) FROM monitoring.v_wallet_integrity;
 
 -- name: 10 | Overlapping subscription periods
 SELECT count(*) FROM subscriptions.subscription_period a JOIN subscriptions.subscription_period b ON b.subscription_id = a.subscription_id AND b.id > a.id

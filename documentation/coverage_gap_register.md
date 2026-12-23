@@ -35,4 +35,4 @@ What the schema or the seeded data does not cover, and what was decided. Measure
 |---|---|
 | Most generated applications were dated before their job was published, and some changed status before they were made | Fixed in `scripts/generate_synthetic_hiring_data.py` on 2026-12-22; data reloaded |
 | 32 tables, including qualifications and translations, had no rows | Fixed with `seed_data/03_seed_details.sql` |
-| The nine views in the `monitoring` schema have no `v_` prefix | Accepted deviation, recorded in [rule_compliance_table.md](rule_compliance_table.md): the schema name already sets them apart |
+| The nine views in the `monitoring` schema have no `v_` prefix | Fixed in `database/monitoring_views.sql` on 2026-12-22, which also renames them in older databases |

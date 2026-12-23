@@ -49,8 +49,18 @@ applications). Sizes are for the whole server.
 Other checks were running during the demo-data drill, so do not compare the two
 columns to estimate growth. Both drills ran on one machine with little WAL to replay;
 they do not validate off-host recovery or a production RTO. WAL was collected with
-`pg_receivewal`: continuous WAL archiving is off (`archive_mode=off`) on the main
-local server.
+`pg_receivewal`, because continuous WAL archiving was off on the main local server.
+
+## Continuous Archiving on a Local Windows Server
+
+`scripts/continuous_backup.ps1` turns on WAL archiving, takes verified full backups, keeps
+the newest two and removes archived files they do not need. On 2026-12-23 it was tested on
+a separate, temporary PostgreSQL 19 server: a restore from the archive to a named point kept
+the row written before it and left out the row written after it. Archiving was then switched on
+for the main local server. Its first full backup, restored to a temporary server and replayed
+from the archive, matched the live database: 1,000,060 candidates, 5,000,130 applications,
+197,701 audit rows and 17 wallet ledger entries. The archive is on the same
+disk as the database, so it does not protect against losing the disk.
 
 ---
 
@@ -276,7 +286,7 @@ echo "✅ Backup verification passed"
 
 # 3. Verify data integrity
 psql -U postgres -d talentra_staging -c "
-  SELECT count(*) AS discrepancies FROM monitoring.wallet_integrity;
+  SELECT count(*) AS discrepancies FROM monitoring.v_wallet_integrity;
 "
 
 # 4. Performance baseline

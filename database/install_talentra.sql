@@ -60,6 +60,7 @@ SET client_encoding = 'UTF8';
 \ir data_rules.sql
 \ir partitioning_strategy.sql
 \ir monitoring_views.sql
+\ir analytics_refresh.sql
 \ir rls_policies.sql
 \ir rls_policies_modules.sql
 \ir audit_triggers.sql
