@@ -10,6 +10,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_interview_app_round ON jobs_applications.in
 CREATE UNIQUE INDEX IF NOT EXISTS uq_job_offer_app_ver ON jobs_applications.job_offer (application_id, offer_version) WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_job_posting_org_status ON jobs_applications.job_posting (organisation_id, publishing_status_lookup_value_id) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_job_public_feed ON jobs_applications.job_posting (published_at DESC NULLS LAST, created_at DESC, id DESC) INCLUDE (organisation_id, publishing_status_lookup_value_id, application_deadline) WHERE deleted_at IS NULL AND closed_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_job_posting_role_ind ON jobs_applications.job_posting (job_role_id, industry_id) WHERE deleted_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_job_posting_consultant ON jobs_applications.job_posting (is_open_to_consultants, publishing_status_lookup_value_id) WHERE deleted_at IS NULL AND is_open_to_consultants = TRUE;
 CREATE INDEX IF NOT EXISTS idx_job_posting_title_trgm ON jobs_applications.job_posting USING gin (title gin_trgm_ops) WHERE deleted_at IS NULL;

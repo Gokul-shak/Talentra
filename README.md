@@ -43,6 +43,19 @@ documentation/                  # Logical, physical, compliance & data dictionar
    psql -U postgres -d talentra -v ON_ERROR_STOP=1 -f database/install_talentra.sql
    ```
 
+## Frontend and API
+
+The React/Vite workspace and Express API live in this repository. See [Backend setup and API coverage](BACKEND.md) for environment variables, PostgreSQL migration, endpoint details, security gates, and remaining user story work.
+See [Talentra product strategy and workflow](PRODUCT_STRATEGY.md) for the competitor review, trust model, candidate transparency design, and production roadmap.
+
+```powershell
+npm install
+npm run dev:api
+npm run dev
+```
+
+The API uses `DATABASE_URL`, `JWT_SECRET`, and `WEB_ORIGIN` from `.env`. Apply `server/migrations/001_api_support.sql` after the core database install. Keep the API database credential private; never place it in browser configuration.
+
 ## Synthetic Test Data
 
 The synthetic generator creates deterministic, non-personal test records without external datasets.
