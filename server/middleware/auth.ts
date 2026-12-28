@@ -42,7 +42,7 @@ export async function requireAuth(req: AuthRequest, _res: Response, next: NextFu
       : req.originalUrl.match(/\/organisations\/(\d+)(?:\/|\?|$)/)?.[1]
     return withDatabaseIdentity({ userId: claims.id, persona: claims.persona, organisationId }, async () => {
       try {
-        const session=await pool.query<{active:boolean}>(`SELECT EXISTS(SELECT 1 FROM licences.user_session WHERE session_token_hash=$1 AND is_active AND revoked_at IS NULL AND expires_at>NOW()) AS active`,[sessionHash])
+        const session=await pool.query<{active:boolean}>('SELECT talentra_api.fn_session_id($1) IS NOT NULL AS active',[sessionHash])
         if(!session.rows[0]?.active)return next(new HttpError(401,'This session has been revoked or expired','SESSION_REVOKED'))
         const account = await pool.query<{ active: boolean }>(
           `SELECT EXISTS(SELECT 1 FROM administration.user_account ua

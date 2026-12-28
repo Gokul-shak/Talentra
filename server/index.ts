@@ -45,11 +45,15 @@ app.use((_req, res) => res.status(404).json({ error: { code: 'NOT_FOUND', messag
 const errors: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof ZodError) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Check the request fields', fields: error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })) } })
   if (error instanceof HttpError) return res.status(error.status).json({ error: { code: error.code, message: error.message } })
+  if (typeof error === 'object' && error !== null && 'code' in error && ['42501', '42P01', '3F000', '42883'].includes(String((error as { code: string }).code))) console.error('Database refused a request', error)
   if (typeof error === 'object' && error !== null && 'code' in error && ['42501', '42P01', '3F000'].includes(String((error as { code: string }).code))) {
     return res.status(503).json({ error: { code: 'DATABASE_SETUP_REQUIRED', message: 'Database permissions or API migration are incomplete. Apply the API migration as a database administrator.' } })
   }
   if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: string }).code === '23505') {
     return res.status(409).json({ error: { code: 'CONFLICT', message: 'This action conflicts with an existing record' } })
+  }
+  if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: string }).code === '23P01') {
+    return res.status(409).json({ error: { code: 'TIME_OVERLAP', message: 'These times overlap an existing booking' } })
   }
   console.error('API request failed', error)
   return res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' } })

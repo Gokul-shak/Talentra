@@ -164,7 +164,7 @@ profileRouter.get('/me/views',async(req:AuthRequest,res,next)=>{
   try{
     const result=await pool.query(`SELECT v.id::text,v.viewed_at,v.viewer_user_account_id::text,ua.email AS viewer_email,o.display_name AS organisation,source.code AS source
       FROM profile.profile_view_history v JOIN profile.candidate c ON c.id=v.candidate_id AND c.user_account_id=$1
-      JOIN administration.user_account ua ON ua.id=v.viewer_user_account_id LEFT JOIN organisation.organisation o ON o.id=v.viewer_organisation_id
+      JOIN talentra_api.fn_viewer_emails() ua ON ua.id=v.viewer_user_account_id LEFT JOIN organisation.organisation o ON o.id=v.viewer_organisation_id
       JOIN master_data.lookup_value source ON source.id=v.view_source_lookup_value_id ORDER BY v.viewed_at DESC LIMIT 200`,[req.auth!.id])
     res.json({data:result.rows})
   }catch(error){next(error)}

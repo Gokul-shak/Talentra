@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { pool } from '../db.js'
+import { inTransaction, pool } from '../db.js'
 import { requireAuth, requireCandidate } from '../middleware/auth.js'
 import type { AuthRequest } from '../types.js'
 import { HttpError } from '../types.js'
@@ -269,7 +269,8 @@ jobsRouter.post('/:jobId/applications', requireAuth, requireCandidate, async (re
   try {
     const jobId = idParam.parse(req.params.jobId)
     const input = z.object({ coverNote: z.string().trim().max(5000).optional(), resumeId: idParam.optional() }).strict().parse(req.body ?? {})
-    const result = await pool.query<{ id: string; status: string }>(
+    const created = await inTransaction(async (client) => {
+     const inserted = await client.query<{ id: string; status_id: string }>(
       `WITH job AS (
          SELECT jp.id FROM jobs_applications.job_posting jp
          JOIN master_data.lookup_value status ON status.id=jp.publishing_status_lookup_value_id
@@ -281,7 +282,7 @@ jobsRouter.post('/:jobId/applications', requireAuth, requireCandidate, async (re
          SELECT id FROM profile.candidate WHERE id=$2 AND user_account_id=$3 AND deleted_at IS NULL
        ), resume AS (
          SELECT id FROM profile.candidate_resume WHERE id=$4 AND candidate_id=$2 AND is_active AND deleted_at IS NULL
-       ), inserted AS (
+       )
          INSERT INTO jobs_applications.application
            (job_posting_id,candidate_id,candidate_resume_id,application_source_lookup_value_id,
             current_status_lookup_value_id,cover_note,created_by)
@@ -299,18 +300,18 @@ jobsRouter.post('/:jobId/applications', requireAuth, requireCandidate, async (re
          LEFT JOIN resume ON $4::bigint IS NOT NULL
          WHERE ($4::bigint IS NULL OR resume.id IS NOT NULL)
          ON CONFLICT (job_posting_id,candidate_id) WHERE deleted_at IS NULL DO NOTHING
-         RETURNING id,current_status_lookup_value_id
-       ), history AS (
-         INSERT INTO jobs_applications.application_status_history
-           (application_id,from_status_lookup_value_id,to_status_lookup_value_id,changed_by_user_account_id,change_reason,created_by)
-         SELECT id,NULL,current_status_lookup_value_id,$3,'Application submitted by candidate',$3 FROM inserted
-         RETURNING application_id
-       ) SELECT inserted.id::text, lv.code AS status FROM inserted
-         JOIN history ON history.application_id=inserted.id
-         JOIN master_data.lookup_value lv ON lv.id=inserted.current_status_lookup_value_id`,
+         RETURNING id::text,current_status_lookup_value_id::text AS status_id`,
       [jobId, req.auth!.candidateId, req.auth!.id, input.resumeId ?? null, input.coverNote ?? null],
     )
-    if (result.rows[0]) return res.status(201).json({ data: { id: result.rows[0].id, status: result.rows[0].status } })
+     const row = inserted.rows[0]
+     // A second statement, so the access rule for history can see the new application.
+     if (row) await client.query(
+      `INSERT INTO jobs_applications.application_status_history
+         (application_id,from_status_lookup_value_id,to_status_lookup_value_id,changed_by_user_account_id,change_reason,created_by)
+       VALUES ($1,NULL,$2,$3,'Application submitted by candidate',$3)`, [row.id, row.status_id, req.auth!.id])
+     return row
+    })
+    if (created) return res.status(201).json({ data: { id: created.id, status: 'SUBMITTED' } })
     const checks = await pool.query<{ job: boolean; candidate: boolean; resume: boolean; duplicate: boolean }>(
       `SELECT EXISTS(SELECT 1 FROM jobs_applications.job_posting jp JOIN master_data.lookup_value lv ON lv.id=jp.publishing_status_lookup_value_id JOIN master_data.lookup_type lt ON lt.id=lv.lookup_type_id AND lt.code='PUBLISHING_STATUS' WHERE jp.id=$1 AND jp.deleted_at IS NULL AND jp.closed_at IS NULL AND lv.code='PUBLISHED' AND (jp.application_deadline IS NULL OR jp.application_deadline>NOW())) AS job,
         EXISTS(SELECT 1 FROM profile.candidate WHERE id=$2 AND user_account_id=$3 AND deleted_at IS NULL) AS candidate,

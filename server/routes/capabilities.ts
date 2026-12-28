@@ -1,7 +1,6 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { inTransaction, pool } from '../db.js'
-import { lookupId } from '../db.js'
+import { pool } from '../db.js'
 import { requireAuth, requireCandidate } from '../middleware/auth.js'
 import type { AuthRequest } from '../types.js'
 import { HttpError } from '../types.js'
@@ -52,20 +51,9 @@ capabilitiesRouter.patch('/admin/requests/:requestId',async(req:AuthRequest,res,
     await requirePlatformAdmin(req.auth!.id)
     const requestId=z.string().regex(/^\d+$/).parse(req.params.requestId)
     const input=z.object({decision:z.enum(['APPROVED','DECLINED']),reason:z.string().trim().min(25).max(1200)}).strict().parse(req.body)
-    const result=await inTransaction(async(client)=>{
-      const request=await client.query<{id:string;user_account_id:string;capability_code:string}>(`UPDATE talentra_api.account_capability_request
-        SET status=$2,reviewer_user_account_id=$3,review_reason=$4,reviewed_at=NOW()
-        WHERE id=$1 AND status='PENDING' RETURNING id::text,user_account_id::text,capability_code`,[requestId,input.decision,req.auth!.id,input.reason])
-      if(!request.rows[0])throw new HttpError(404,'Pending capability request not found','CAPABILITY_REQUEST_NOT_FOUND')
-      if(input.decision==='APPROVED'){
-        await client.query(`INSERT INTO administration.user_role(user_account_id,role_id,created_by)
-          SELECT $1,r.id,$2 FROM administration.role r WHERE r.code=$3 AND r.deleted_at IS NULL
-          AND NOT EXISTS(SELECT 1 FROM administration.user_role ur WHERE ur.user_account_id=$1 AND ur.role_id=r.id AND ur.is_active)`,
-          [request.rows[0].user_account_id,req.auth!.id,request.rows[0].capability_code])
-      }
-      return request.rows[0]
-    })
-    res.json({data:{id:result.id,decision:input.decision}})
+    const result=await pool.query<{done:boolean}>('SELECT talentra_api.fn_review_capability($1,$2,$3) AS done',[requestId,input.decision,input.reason])
+    if(!result.rows[0].done)throw new HttpError(404,'Pending capability request not found','CAPABILITY_REQUEST_NOT_FOUND')
+    res.json({data:{id:requestId,decision:input.decision}})
   }catch(error){next(error)}
 })
 
@@ -88,18 +76,8 @@ capabilitiesRouter.patch('/admin/organisations/:organisationId',async(req:AuthRe
     await requirePlatformAdmin(req.auth!.id)
     const organisationId=z.string().regex(/^\d+$/).parse(req.params.organisationId)
     const input=z.object({decision:z.enum(['VERIFIED','REJECTED']),reason:z.string().trim().min(25).max(1200)}).strict().parse(req.body)
-    await inTransaction(async(client)=>{
-      const previous=await lookupId(client,'VERIFICATION_STATUS','PENDING')
-      const nextStatus=await lookupId(client,'VERIFICATION_STATUS',input.decision)
-      const changed=await client.query(`UPDATE organisation.organisation SET verification_status_lookup_value_id=$2,
-        verified_at=CASE WHEN $3='VERIFIED' THEN NOW() ELSE NULL END,updated_by=$4
-        WHERE id=$1 AND verification_status_lookup_value_id=$5 AND deleted_at IS NULL RETURNING id`,
-        [organisationId,nextStatus,input.decision,req.auth!.id,previous])
-      if(!changed.rowCount)throw new HttpError(404,'Pending organisation verification request not found','ORG_VERIFICATION_NOT_FOUND')
-      await client.query(`INSERT INTO organisation.organisation_verification_review(organisation_id,reviewer_user_account_id,
-        previous_status_lookup_value_id,new_status_lookup_value_id,review_notes,created_by,updated_by)
-        VALUES ($1,$2,$3,$4,$5,$2,$2)`,[organisationId,req.auth!.id,previous,nextStatus,input.reason])
-    })
+    const result=await pool.query<{done:boolean}>('SELECT talentra_api.fn_review_organisation($1,$2,$3) AS done',[organisationId,input.decision,input.reason])
+    if(!result.rows[0].done)throw new HttpError(404,'Pending organisation verification request not found','ORG_VERIFICATION_NOT_FOUND')
     res.json({data:{organisationId,verificationStatus:input.decision}})
   }catch(error){next(error)}
 })

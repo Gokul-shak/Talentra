@@ -3,6 +3,12 @@ export type DemoPersona = 'CANDIDATE' | 'CONSULTANT' | 'EMPLOYER' | 'RECRUITER' 
 export type AccountSummary={id:string;email:string;is_email_verified:boolean;persona:DemoPersona|string;platform_admin:boolean;first_name:string|null;last_name:string|null;headline:string|null;organisations:{id:string;name:string;verificationStatus:string;isPrimaryAdmin:boolean}[]}
 const apiBase = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
 const demoTokenKey = 'talentra.demoToken'
+// Demo accounts exist only when no API is configured. Never fall back to them on an API error.
+export const demoMode = !apiBase
+if (!demoMode && localStorage.getItem(demoTokenKey)) {
+  localStorage.removeItem(demoTokenKey)
+  localStorage.removeItem('talentra.accessToken')
+}
 
 const demoAccounts: Record<DemoPersona, Omit<AccountSummary, 'id'>> = {
   CANDIDATE: { email: 'candidate@talentra.demo', is_email_verified: true, persona: 'CANDIDATE', platform_admin: false, first_name: 'Alex', last_name: 'Morgan', headline: 'Product designer open to thoughtful teams', organisations: [] },
@@ -43,7 +49,7 @@ export const authRepository = {
     const token=localStorage.getItem('talentra.accessToken')
     if(!token) throw new Error('Sign in to view your account.')
     const demoPersona=localStorage.getItem(demoTokenKey) as DemoPersona|null
-    if(demoPersona&&demoPersona in demoAccounts) {
+    if(!apiBase&&demoPersona&&demoPersona in demoAccounts) {
       return { ...demoAccounts[demoPersona], id: `demo-${demoPersona.toLowerCase()}` }
     }
     if(!apiBase) throw new Error('Sign in to view your account.')
@@ -58,15 +64,10 @@ export const authRepository = {
       void result
       return { message: 'Demo account created and signed in.' }
     }
-    try { return await post<{ message: string; developmentVerificationToken?: string }>('/auth/register', input) }
-    catch (error) {
-      const persona=input.persona in demoAccounts ? input.persona : inferDemoPersona(input.email)
-      demoLogin(persona,input.email)
-      return { message: 'Demo account created and signed in.' }
-    }
+    return post<{ message: string; developmentVerificationToken?: string }>('/auth/register', input)
   },
   async verify(token: string) {
-    if(token.startsWith('DEMO-')) {
+    if(!apiBase&&token.startsWith('DEMO-')) {
       const persona=(localStorage.getItem(demoTokenKey)||'CANDIDATE') as DemoPersona
       return demoLogin(persona).user
     }
@@ -79,14 +80,9 @@ export const authRepository = {
       const persona=inferDemoPersona(email)
       return demoLogin(persona,email).user
     }
-    try {
-      const result = await post<AuthResponse>('/auth/login', { email, password })
+    const result = await post<AuthResponse>('/auth/login', { email, password })
     localStorage.setItem('talentra.accessToken', result.accessToken)
     return result.user
-    } catch (error) {
-      const persona=inferDemoPersona(email)
-      return demoLogin(persona,email).user
-    }
   },
   async logout() {
     const token=localStorage.getItem('talentra.accessToken')

@@ -347,7 +347,7 @@ organisationsRouter.get('/:orgId/members',async(req:AuthRequest,res,next)=>{
   try{
     const orgId=id.parse(req.params.orgId);await requireMember(req.auth!.id,orgId)
     const result=await pool.query(`SELECT m.id::text,m.user_account_id::text,ua.email,r.code AS role,m.is_primary_admin,m.can_post_jobs,m.can_manage_billing,m.assigned_at
-      FROM organisation.organisation_member m JOIN administration.user_account ua ON ua.id=m.user_account_id JOIN master_data.lookup_value r ON r.id=m.member_role_lookup_value_id
+      FROM organisation.organisation_member m JOIN talentra_api.fn_team_emails($1) ua ON ua.id=m.user_account_id JOIN master_data.lookup_value r ON r.id=m.member_role_lookup_value_id
       WHERE m.organisation_id=$1 AND m.is_active AND m.unassigned_at IS NULL ORDER BY m.is_primary_admin DESC,ua.email`,[orgId])
     res.json({data:result.rows})
   }catch(error){next(error)}
@@ -359,8 +359,8 @@ organisationsRouter.post('/:orgId/members',async(req:AuthRequest,res,next)=>{
     if(!caller.is_primary_admin)throw new HttpError(403,'Only the organisation primary admin can manage members','ORG_ADMIN_REQUIRED')
     const input=z.object({email:z.string().email().max(254),role:z.enum(['RECRUITER','OWNER']).default('RECRUITER'),canPostJobs:z.boolean().default(false),canManageBilling:z.boolean().default(false)}).strict().parse(req.body)
     const result=await inTransaction(async(client)=>{
-      const user=await client.query<{id:string}>(`SELECT id::text FROM administration.user_account WHERE email=$1 AND deleted_at IS NULL`,[input.email.toLowerCase()])
-      if(!user.rows[0])throw new HttpError(404,'Create the user account before adding them to the team','TEAM_USER_NOT_FOUND')
+      const user=await client.query<{id:string|null}>('SELECT talentra_api.fn_find_account_for_team($1,$2)::text AS id',[orgId,input.email])
+      if(!user.rows[0]?.id)throw new HttpError(404,'Create the user account before adding them to the team','TEAM_USER_NOT_FOUND')
       const role=await lookupId(client,'ORG_MEMBER_ROLE',input.role)
       const member=await client.query<{id:string}>(`INSERT INTO organisation.organisation_member(organisation_id,user_account_id,member_role_lookup_value_id,can_post_jobs,can_manage_billing,created_by)
         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id::text`,[orgId,user.rows[0].id,role,input.canPostJobs,input.canManageBilling,req.auth!.id])

@@ -80,7 +80,7 @@ npm run dev:api
 npm run dev
 ```
 
-The API uses `DATABASE_URL`, `JWT_SECRET`, and `WEB_ORIGIN` from `.env`. Apply `server/migrations/001_api_support.sql` after the core database install. Keep the API database credential private; never place it in browser configuration.
+The API uses `DATABASE_URL`, `JWT_SECRET`, and `WEB_ORIGIN` from `.env`. Apply `server/migrations/001_api_support.sql`, then `002_api_access.sql`, after the core database install. Keep the API database credential private; never place it in browser configuration.
 
 ## Synthetic Test Data
 

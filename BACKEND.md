@@ -10,6 +10,7 @@ The backend is a TypeScript/Express API using the existing PostgreSQL schemas as
    psql -U postgres -d postgres -f database/01_create_database.sql
    psql -U postgres -d talentra -v ON_ERROR_STOP=1 -f database/install_talentra.sql
    psql -U postgres -d talentra -v ON_ERROR_STOP=1 -f server/migrations/001_api_support.sql
+   psql -U postgres -d talentra -v ON_ERROR_STOP=1 -f server/migrations/002_api_access.sql
    ```
 
    The installer creates the non-login `talentra_app` role. In pgAdmin, connected as a database administrator, create a login role named `talentra_api` using **Login/Group Roles → Create → Login/Group Role**. Set its password in the **Definition** tab and enable **Can login?** in the **Privileges** tab. Then grant membership in `talentra_app` from the Query Tool:
@@ -18,7 +19,7 @@ The backend is a TypeScript/Express API using the existing PostgreSQL schemas as
    GRANT talentra_app TO talentra_api;
    ```
 
-   If `talentra_api` already exists, set its password with the role properties UI, then run the same `GRANT` statement. Set `.env`'s `DATABASE_URL` to use this login. The migration grants `talentra_app` database, schema, table, and sequence privileges; do not grant `BYPASSRLS`.
+   If `talentra_api` already exists, set its password with the role properties UI, then run the same `GRANT` statement. Set `.env`'s `DATABASE_URL` to use this login. `002_api_access.sql` grants `talentra_app` only the statements and columns the routes use, with a row-level rule on each; do not grant `BYPASSRLS`. A new route that needs a new table or column needs a line there too.
 
    Apply `seed_data/02_seed_demo.sql` only to a development database when demo employers and jobs are wanted. The demo credentials are intentionally unusable.
 

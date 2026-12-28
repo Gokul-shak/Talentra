@@ -102,12 +102,8 @@ gigsRouter.patch('/applications/:applicationId/decision',async(req:AuthRequest,r
       const updated=await client.query(`UPDATE gig_marketplace.gig_application SET status_lookup_value_id=$2,updated_by=$3 WHERE id=$1 AND status_lookup_value_id=(SELECT lv.id FROM master_data.lookup_value lv JOIN master_data.lookup_type lt ON lt.id=lv.lookup_type_id WHERE lt.code='GIG_APPLICATION_STATUS' AND lv.code='SUBMITTED')`,[applicationId,next,req.auth!.id])
       if(!updated.rowCount) throw new HttpError(409,'This application already has a decision','GIG_APPLICATION_DECIDED')
       if(decision==='ACCEPTED'){
-        await client.query('SELECT id FROM gig_marketplace.gig_worker_profile WHERE id=$1 FOR UPDATE',[app.rows[0].worker_id])
-        const overlap=await client.query(`SELECT 1 FROM gig_marketplace.gig_assignment existing JOIN gig_marketplace.gig_request requested ON requested.id=$2
-          JOIN master_data.lookup_value status ON status.id=existing.assignment_status_lookup_value_id
-          WHERE existing.gig_worker_profile_id=$1 AND existing.deleted_at IS NULL AND status.code='ACTIVE'
-            AND existing.agreed_start_at<requested.end_window_at AND existing.agreed_end_at>requested.start_window_at LIMIT 1`,[app.rows[0].worker_id,app.rows[0].request_id])
-        if(overlap.rowCount) throw new HttpError(409,'Worker already has an overlapping active assignment','GIG_ASSIGNMENT_OVERLAP')
+        const worker=await client.query<{free:boolean}>('SELECT talentra_api.fn_worker_is_free($1,$2) AS free',[app.rows[0].request_id,app.rows[0].worker_id])
+        if(!worker.rows[0].free) throw new HttpError(409,'Worker already has an overlapping active assignment','GIG_ASSIGNMENT_OVERLAP')
         const active=await lookupId(client,'GIG_ASSIGNMENT_STATUS','ACTIVE')
         const assignment=await client.query<{id:string}>(
           `INSERT INTO gig_marketplace.gig_assignment(gig_request_id,gig_application_id,gig_worker_profile_id,agreed_rate_amount,currency_code,agreed_start_at,agreed_end_at,assignment_status_lookup_value_id,created_by)
