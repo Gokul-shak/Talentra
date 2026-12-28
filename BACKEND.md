@@ -41,6 +41,7 @@ The backend is a TypeScript/Express API using the existing PostgreSQL schemas as
 | --- | --- | --- |
 | `POST /api/auth/register` | Public, rate limited | Validate candidate details, store a bcrypt hash, record terms consent, create pending account/profile, and issue a one-time verification token |
 | `POST /api/auth/verify-email` | Public, rate limited | Consume a single-use, expiring token and activate the account |
+| `POST /api/auth/resend-verification` | Public, rate limited, needs the account password | Issue a new verification token for an account that is not verified yet |
 | `POST /api/auth/login` | Public, rate limited | Verify credentials and active/email-verified account; record login history and create a database-backed 2-hour session (five concurrent sessions by default) |
 | `GET /api/auth/me` | Signed-in account | Return the real account identity, primary persona, organization memberships, and whether the session has the platform-admin role |
 | `POST /api/auth/logout`; `GET /api/auth/sessions`; `DELETE /api/auth/sessions/:sessionId` | Signed-in account | Revoke the current session or inspect/revoke the account's own active sessions |

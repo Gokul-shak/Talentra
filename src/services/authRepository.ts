@@ -5,6 +5,7 @@ const apiBase = import.meta.env.VITE_API_URL?.replace(/\/$/, '')
 const demoTokenKey = 'talentra.demoToken'
 // Demo accounts exist only when no API is configured. Never fall back to them on an API error.
 export const demoMode = !apiBase
+export class ApiError extends Error { constructor(message: string, readonly code?: string) { super(message) } }
 if (!demoMode && localStorage.getItem(demoTokenKey)) {
   localStorage.removeItem(demoTokenKey)
   localStorage.removeItem('talentra.accessToken')
@@ -39,8 +40,8 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
-  const result = await response.json().catch(() => ({})) as T & { error?: { message?: string } }
-  if (!response.ok) throw new Error(result.error?.message ?? 'Request failed. Please try again.')
+  const result = await response.json().catch(() => ({})) as T & { error?: { message?: string; code?: string } }
+  if (!response.ok) throw new ApiError(result.error?.message ?? 'Request failed. Please try again.', result.error?.code)
   return result
 }
 
@@ -65,6 +66,9 @@ export const authRepository = {
       return { message: 'Demo account created and signed in.' }
     }
     return post<{ message: string; developmentVerificationToken?: string }>('/auth/register', input)
+  },
+  async resendVerification(email: string, password: string) {
+    return post<{ message: string; developmentVerificationToken?: string }>('/auth/resend-verification', { email, password })
   },
   async verify(token: string) {
     if(!apiBase&&token.startsWith('DEMO-')) {

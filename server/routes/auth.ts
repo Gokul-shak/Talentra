@@ -17,6 +17,9 @@ const registerSchema = z.object({
 }).strict()
 const loginSchema = z.object({ email: z.string().email().max(254), password: z.string().min(1).max(128) }).strict()
 const digest = (value: string) => createHash('sha256').update(value).digest('hex')
+// Without a mail server, and never in production, the code goes back to the page.
+const developmentToken = (token: string) =>
+  config.nodeEnv !== 'production' && !config.smtpHost ? { developmentVerificationToken: token } : {}
 const authServiceContext = (_req: AuthRequest, _res: import('express').Response, next: import('express').NextFunction) =>
   withDatabaseIdentity({ userId: '', persona: 'SUPER_ADMIN' }, next)
 
@@ -87,7 +90,7 @@ authRouter.post('/register', authServiceContext, async (req, res, next) => {
     await sendVerification(email, rawToken)
     res.status(201).json({
       message: 'Account created. Verify your email to sign in.',
-      ...(config.nodeEnv !== 'production' && !config.smtpHost ? { developmentVerificationToken: rawToken } : {}),
+      ...developmentToken(rawToken),
       accountId: account.userId,
     })
   } catch (error) { next(error) }
@@ -118,20 +121,26 @@ authRouter.post('/verify-email', authServiceContext, async (req, res, next) => {
   } catch (error) { next(error) }
 })
 
+// Checks an email and password. A wrong pair is recorded and refused the same way for every caller.
+async function checkPassword(req: import('express').Request, email: string, password: string) {
+  const result = await pool.query<{ id: string; candidate_id: string | null; candidate_deletion_requested_at:Date|null; persona: string; account_status: string; is_email_verified: boolean; password_hash: string; credential_id:string; failed_attempt_count:number; locked_until:Date|null }>(
+    'SELECT * FROM talentra_api.fn_login_lookup($1)', [email],
+  )
+  const row = result.rows[0]
+  const passwordMatches=row?await bcrypt.compare(password,row.password_hash):false
+  if (!row || !passwordMatches) {
+    if(row&&!passwordMatches)await pool.query('SELECT talentra_api.fn_record_password_check($1,FALSE)',[row.credential_id])
+    const failure=await pool.query(`SELECT lv.id FROM master_data.lookup_value lv JOIN master_data.lookup_type lt ON lt.id=lv.lookup_type_id WHERE lt.code='LOGIN_RESULT' AND lv.code='FAILURE' LIMIT 1`)
+    if(failure.rows[0])await pool.query(`INSERT INTO licences.login_history(user_account_id,attempted_email,attempt_result_lookup_value_id,user_agent) VALUES ($1,$2,$3,$4)`,[row?.id??null,email.toLowerCase(),failure.rows[0].id,(req.header('user-agent')??'').slice(0,500)])
+    throw new HttpError(401, 'Email or password is incorrect', 'INVALID_CREDENTIALS')
+  }
+  return row
+}
+
 authRouter.post('/login', authServiceContext, async (req, res, next) => {
   try {
     const input = loginSchema.parse(req.body)
-    const result = await pool.query<{ id: string; candidate_id: string | null; candidate_deletion_requested_at:Date|null; persona: string; account_status: string; is_email_verified: boolean; password_hash: string; credential_id:string; failed_attempt_count:number; locked_until:Date|null }>(
-      'SELECT * FROM talentra_api.fn_login_lookup($1)', [input.email],
-    )
-    const row = result.rows[0]
-    const passwordMatches=row?await bcrypt.compare(input.password,row.password_hash):false
-    if (!row || !passwordMatches) {
-      if(row&&!passwordMatches)await pool.query('SELECT talentra_api.fn_record_password_check($1,FALSE)',[row.credential_id])
-      const failure=await pool.query(`SELECT lv.id FROM master_data.lookup_value lv JOIN master_data.lookup_type lt ON lt.id=lv.lookup_type_id WHERE lt.code='LOGIN_RESULT' AND lv.code='FAILURE' LIMIT 1`)
-      if(failure.rows[0])await pool.query(`INSERT INTO licences.login_history(user_account_id,attempted_email,attempt_result_lookup_value_id,user_agent) VALUES ($1,$2,$3,$4)`,[row?.id??null,input.email.toLowerCase(),failure.rows[0].id,(req.header('user-agent')??'').slice(0,500)])
-      throw new HttpError(401, 'Email or password is incorrect', 'INVALID_CREDENTIALS')
-    }
+    const row = await checkPassword(req, input.email, input.password)
     if (row.account_status !== 'ACTIVE' || !row.is_email_verified) throw new HttpError(403, 'Verify your email before signing in', 'EMAIL_NOT_VERIFIED')
     if (row.candidate_deletion_requested_at) throw new HttpError(403, 'This account is scheduled for deletion and cannot sign in', 'ACCOUNT_DELETION_PENDING')
     if(row.locked_until&&row.locked_until>new Date())throw new HttpError(429,'Too many failed sign-in attempts. Try again later.','ACCOUNT_TEMPORARILY_LOCKED')
@@ -140,6 +149,25 @@ authRouter.post('/login', authServiceContext, async (req, res, next) => {
     const user = { id: row.id, ...(row.candidate_id?{candidateId:row.candidate_id}:{}), persona: row.persona }
     const session=await createSession(user,req as AuthRequest)
     res.json({ ...session, tokenType: 'Bearer', expiresIn: 7200, user })
+  } catch (error) { next(error) }
+})
+
+// A new code for an account that is not verified yet. The password is required, so
+// nobody can request codes for, or learn about, someone else's account.
+authRouter.post('/resend-verification', authServiceContext, async (req, res, next) => {
+  try {
+    const input = loginSchema.parse(req.body)
+    const row = await checkPassword(req, input.email, input.password)
+    if (row.locked_until && row.locked_until > new Date()) throw new HttpError(429, 'Too many failed sign-in attempts. Try again later.', 'ACCOUNT_TEMPORARILY_LOCKED')
+    if (row.is_email_verified) throw new HttpError(409, 'This email is already verified. You can sign in.', 'EMAIL_ALREADY_VERIFIED')
+    if (row.account_status !== 'PENDING_VERIFICATION') throw new HttpError(403, 'This account cannot be verified', 'ACCOUNT_UNAVAILABLE')
+    const rawToken = randomBytes(32).toString('base64url')
+    await pool.query(
+      `INSERT INTO talentra_api.email_verification_token (user_account_id, token_hash, expires_at)
+       VALUES ($1,$2,NOW() + INTERVAL '30 minutes')`, [row.id, digest(rawToken)],
+    )
+    await sendVerification(input.email.toLowerCase(), rawToken)
+    res.json({ message: 'A new code has been sent.', ...developmentToken(rawToken) })
   } catch (error) { next(error) }
 })
 
