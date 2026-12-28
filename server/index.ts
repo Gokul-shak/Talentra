@@ -55,6 +55,9 @@ const errors: ErrorRequestHandler = (error, _req, res, _next) => {
   if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: string }).code === '23P01') {
     return res.status(409).json({ error: { code: 'TIME_OVERLAP', message: 'These times overlap an existing booking' } })
   }
+  if (typeof error === 'object' && error !== null && 'code' in error && (error as { code: string }).code === '22003') {
+    return res.status(400).json({ error: { code: 'NUMBER_OUT_OF_RANGE', message: 'An ID or number in this request is too large' } })
+  }
   console.error('API request failed', error)
   return res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' } })
 }
