@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight, Bookmark, BriefcaseBusiness, Building2, Check,
   ChevronDown, CircleHelp, Clock3, Compass, FileText,
-  MapPin, Menu, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, X,
+  MapPin, Menu, MessageCircle, Bell, Search, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Users, X,
 } from 'lucide-react'
 import { jobRepository, type ApplicationTimeline } from './services/jobRepository'
 import { authRepository } from './services/authRepository'
@@ -10,8 +10,9 @@ import { profileRepository, type CandidateProfile, type PrivacySettings, type Ca
 import type { Job } from './data/jobs'
 import { HiringWorkspace } from './HiringWorkspace'
 import { PlatformAdminWorkspace } from './PlatformAdminWorkspace'
+import { CommunityWorkspace } from './CommunityWorkspace'
 
-type View = 'Discover' | 'My applications' | 'Saved jobs' | 'Hiring workspace' | 'Platform administration'
+type View = 'Discover' | 'My applications' | 'Saved jobs' | 'Hiring workspace' | 'Platform administration' | 'My network' | 'Messaging' | 'Notifications' | 'Company page'
 function App() {
   const [view, setView] = useState<View>('Discover')
   const [jobs, setJobs] = useState<Job[]>([])
@@ -39,7 +40,7 @@ function App() {
   const [notice, setNotice] = useState('')
   const [authOpen, setAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'verify'>('login')
-  const [registerPersona, setRegisterPersona] = useState<'CANDIDATE' | 'CONSULTANT'>('CANDIDATE')
+  const [registerPersona, setRegisterPersona] = useState<'CANDIDATE' | 'CONSULTANT' | 'EMPLOYER' | 'RECRUITER' | 'ADMIN'>('CANDIDATE')
   const [authBusy, setAuthBusy] = useState(false)
   const [authMessage, setAuthMessage] = useState('')
   const [verifyToken, setVerifyToken] = useState('')
@@ -53,6 +54,7 @@ function App() {
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileMessage, setProfileMessage] = useState('')
   const [profile, setProfile] = useState<CandidateProfile | null>(null)
+  const [demoMenuOpen, setDemoMenuOpen] = useState(false)
 
   const accountName = profile ? `${profile.first_name} ${profile.last_name}`.trim() : authName
   const initials = accountName ? accountName.split(/\s+/).slice(0,2).map((part) => part[0]?.toUpperCase()).join('') : 'T'
@@ -71,7 +73,12 @@ function App() {
         const data=await profileRepository.get()
         setProfile(data)
         setCapabilities(await profileRepository.getCapabilities())
-      } catch { setProfile(null); setCapabilities([]) }
+      } catch {
+        if (localStorage.getItem('talentra.demoToken')) {
+          setProfile({first_name:account.first_name||'Alex',last_name:account.last_name||'Morgan',persona:account.persona,email:account.email,headline:account.headline,is_email_verified:true,profile_completion_score:account.persona==='CANDIDATE'?78:92,skills:[{id:'demo-skill-1',name:'Product strategy',years:5},{id:'demo-skill-2',name:'User experience',years:4}],resumes:account.persona==='CANDIDATE'?[{id:'demo-resume',title:'Alex Morgan Resume',version:1,isDefault:true}]:[],bio:'Demo profile for exploring the Talentra frontend.',total_experience_months:60,is_open_to_work:account.persona==='CANDIDATE'})
+        } else { setProfile(null) }
+        setCapabilities([])
+      }
     } catch (error) {
       if (error instanceof Error) setNotice(error.message)
     }
@@ -88,7 +95,13 @@ function App() {
       setAuthOpen(true); setAuthMode('login'); setAuthMessage('Sign in to manage your profile.'); return
     }
     setProfileBusy(true); setProfileMessage('')
-    try { setProfile(await profileRepository.get()); setProfileOpen(true) }
+    try {
+      if (localStorage.getItem('talentra.demoToken')) {
+        await loadAccount(); setProfileOpen(true)
+      } else {
+        setProfile(await profileRepository.get()); setProfileOpen(true)
+      }
+    }
     catch (error) { setNotice(error instanceof Error ? error.message : 'Could not load your profile.') }
     finally { setProfileBusy(false) }
   }
@@ -98,8 +111,12 @@ function App() {
     if (!profile) return
     setProfileBusy(true); setProfileMessage('')
     try {
-      await profileRepository.update(profile)
-      await loadAccount(); setProfileOpen(false); setNotice('Your profile has been updated.')
+      if (localStorage.getItem('talentra.demoToken')) {
+        setProfileOpen(false); setNotice('Demo profile updated in this session.')
+      } else {
+        await profileRepository.update(profile)
+        await loadAccount(); setProfileOpen(false); setNotice('Your profile has been updated.')
+      }
     } catch (error) { setProfileMessage(error instanceof Error ? error.message : 'Could not save your profile.') }
     finally { setProfileBusy(false) }
   }
@@ -221,6 +238,16 @@ function App() {
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Something went wrong. Please try again.') }
   }
 
+  const switchDemoRole = async (persona:'CANDIDATE'|'CONSULTANT'|'EMPLOYER'|'RECRUITER'|'ADMIN') => {
+    await authRepository.login(`${persona.toLowerCase()}@talentra.demo`, 'demo-password')
+    await loadAccount()
+    setSessionVersion((value)=>value+1)
+    setDemoMenuOpen(false)
+    setAuthOpen(false)
+    setView(persona==='EMPLOYER'||persona==='RECRUITER'?'Hiring workspace':persona==='ADMIN'?'Platform administration':persona==='CONSULTANT'? 'My network':'Discover')
+    setNotice(`Demo switched to ${persona === 'EMPLOYER' ? 'Company' : persona.toLowerCase()}`)
+  }
+
   const nav = (label: View, Icon: typeof Compass, count?: number) => (
     <button className={`nav-item ${view === label ? 'active' : ''}`} onClick={() => { setView(label); setMobileMenu(false) }}>
       <Icon size={18} strokeWidth={1.8} /><span>{label}</span>{count !== undefined && <span className="nav-count">{count}</span>}
@@ -233,7 +260,7 @@ function App() {
       <div className="workspace-label">WORKSPACE <button onClick={()=>void openSettings()} aria-label="Workspace settings"><SlidersHorizontal size={14} /></button></div>
       <button className="profile-switch" onClick={() => accountPersona==='CANDIDATE'||accountPersona==='CONSULTANT'?void openProfile():setView('Hiring workspace')}><span className="avatar avatar-small">{initials}</span><span className="switch-copy"><strong>{accountName || 'Your profile'}</strong><small>{personaLabel}</small></span><ChevronDown size={15} /></button>
       <div className="nav-section"><div className="section-label">YOUR SPACE</div>
-        {nav('Discover', Compass)}{nav('My applications', BriefcaseBusiness, applied.length)}{nav('Saved jobs', Bookmark, saved.length)}{nav('Hiring workspace', Building2)}{isPlatformAdmin&&nav('Platform administration',ShieldCheck)}
+        {nav('Discover', Compass)}{nav('My applications', BriefcaseBusiness, applied.length)}{nav('Saved jobs', Bookmark, saved.length)}{nav('My network', Users)}{nav('Messaging', MessageCircle)}{nav('Notifications', Bell)}{nav('Company page', Building2)}{nav('Hiring workspace', Building2)}{isPlatformAdmin&&nav('Platform administration',ShieldCheck)}
       </div>
       <div className="sidebar-bottom">
         <div className="sidebar-promo"><div className="promo-icon"><Sparkles size={17} /></div><strong>Your next move,<br/>made a little easier.</strong><p>Complete your profile to get more relevant matches.</p><button onClick={() => void openProfile()}>Complete profile <ArrowRight size={14} /></button></div>
@@ -244,14 +271,14 @@ function App() {
     </aside>
 
     <main className="main-area">
-      <header className="topbar"><button className="mobile-menu-button icon-button" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{view}</strong></div><div className="top-actions"><button className="user-chip" onClick={() => { if (localStorage.getItem('talentra.accessToken')) { void authRepository.logout().then(() => { setAuthName(''); setProfile(null); setApplications(null); setApplied([]); setSaved([]); setIsPlatformAdmin(false); setSessionPersona('CANDIDATE'); setSessionVersion((value)=>value+1); setNotice('You’ve signed out.') }) } else { setAuthOpen(true); setAuthMode('login') } }}><span className="avatar">{initials}</span><span>{accountName || 'Sign in'}</span><ChevronDown size={14}/></button></div></header>
+      <header className="topbar"><button className="mobile-menu-button icon-button" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Open menu"><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>{view}</strong></div><div className="top-actions"><button className="demo-switch-button" onClick={() => setDemoMenuOpen((open)=>!open)}><span>View as</span><strong>{sessionPersona === 'EMPLOYER' ? 'Company' : sessionPersona.charAt(0)+sessionPersona.slice(1).toLowerCase()}</strong><ChevronDown size={13}/></button>{demoMenuOpen&&<div className="demo-role-menu">{(['CANDIDATE','CONSULTANT','EMPLOYER','RECRUITER','ADMIN'] as const).map((persona)=><button key={persona} onClick={()=>void switchDemoRole(persona)} className={sessionPersona===persona?'active':''}><span className="avatar avatar-small">{persona==='EMPLOYER'?'C':persona[0]}</span><span><strong>{persona==='EMPLOYER'?'Company':persona.charAt(0)+persona.slice(1).toLowerCase()}</strong><small>{persona==='CANDIDATE'?'Find jobs and apply':persona==='CONSULTANT'?'Network and sourcing':persona==='EMPLOYER'?'Post jobs and hire':persona==='RECRUITER'?'Manage applicants':'Review trust queues'}</small></span></button>)}</div>}<button className="user-chip" onClick={() => { if (localStorage.getItem('talentra.accessToken')) { void authRepository.logout().then(() => { setAuthName(''); setProfile(null); setApplications(null); setApplied([]); setSaved([]); setIsPlatformAdmin(false); setSessionPersona('CANDIDATE'); setSessionVersion((value)=>value+1); setDemoMenuOpen(false); setNotice('You’ve signed out.') }) } else { setAuthOpen(true); setAuthMode('login') } }}><span className="avatar">{initials}</span><span>{accountName || 'Sign in'}</span><ChevronDown size={14}/></button></div></header>
 
       <div className="content-wrap">
         <section className="welcome-row"><div><div className="eyebrow"><span/> YOUR CAREER, IN MOTION</div><h1>{view === 'Discover' ? <>Make room for<br className="mobile-break"/> <em>what’s next.</em></> : view}</h1><p className="welcome-copy">{view === 'Discover' ? accountName ? `Welcome back, ${accountName.split(' ')[0]}. Here are opportunities to explore.` : 'Explore verified employers and roles that match your next move.' : view === 'Saved jobs' ? 'The roles you’ve bookmarked, all in one place.' : 'Keep an eye on every step of your journey.'}</p></div><div className="date-pill"><span className="date-icon"><Clock3 size={15}/></span> Your next chapter starts today</div></section>
 
         {view === 'Discover' && <section className="hero-search"><div className="search-intro"><div className="search-sparkle"><Sparkles size={17}/></div><div><strong>A better kind of job search.</strong><span>Find work that fits the way you want to live.</span></div></div><div className="search-fields"><label className="search-input"><Search size={18}/><input value={query} onChange={(e) => { setPage(1); setQuery(e.target.value) }} placeholder="Job title, skill, or company"/><kbd>⌘ K</kbd></label><span className="field-divider"/><label className="search-input location-input"><MapPin size={18}/><input value={location} onChange={(e) => { setPage(1); setLocation(e.target.value) }} placeholder="City or remote"/></label><button className="search-submit" aria-label="Search jobs"><Search size={19}/></button></div></section>}
 
-        {view === 'Platform administration' ? <PlatformAdminWorkspace/> : view === 'Hiring workspace' ? <HiringWorkspace refreshKey={sessionVersion} onSignIn={() => { setAuthMode('login'); setAuthOpen(true) }}/> : <div className="dashboard-grid"><section className="jobs-column"><div className="results-heading"><div><div className="eyebrow results-eyebrow">{jobs.some((job) => job.synthetic) ? 'SYNTHETIC DEMO DATA' : 'CURATED FOR YOU'}</div><h2>{view === 'Discover' ? 'Opportunities to explore' : view === 'Saved jobs' ? 'Your saved roles' : 'Your applications'} <span>{(view === 'My applications' ? applications?.length ?? 0 : visible.length).toString().padStart(2, '0')}</span></h2></div></div>
+        {view === 'Platform administration' ? <PlatformAdminWorkspace/> : view === 'Hiring workspace' ? <HiringWorkspace refreshKey={sessionVersion} onSignIn={() => { setAuthMode('login'); setAuthOpen(true) }}/> : view === 'My network' || view === 'Messaging' || view === 'Notifications' || view === 'Company page' ? <CommunityWorkspace initialView={view}/> : <div className="dashboard-grid"><section className="jobs-column"><div className="results-heading"><div><div className="eyebrow results-eyebrow">{jobs.some((job) => job.synthetic) ? 'SYNTHETIC DEMO DATA' : 'CURATED FOR YOU'}</div><h2>{view === 'Discover' ? 'Opportunities to explore' : view === 'Saved jobs' ? 'Your saved roles' : 'Your applications'} <span>{(view === 'My applications' ? applications?.length ?? 0 : visible.length).toString().padStart(2, '0')}</span></h2></div></div>
           {view === 'Discover' && <div className="filter-row"><button className={`filter-chip ${!modeFilter && !typeFilter ? 'selected' : ''}`} onClick={() => { setPage(1); setModeFilter(''); setTypeFilter('') }}><span className="filter-dot"/> All roles</button><button className={`filter-chip ${modeFilter === 'REMOTE' ? 'selected' : ''}`} onClick={() => { setPage(1); setModeFilter(modeFilter === 'REMOTE' ? '' : 'REMOTE') }}>Remote</button><button className={`filter-chip ${typeFilter === 'FULL_TIME' ? 'selected' : ''}`} onClick={() => { setPage(1); setTypeFilter(typeFilter === 'FULL_TIME' ? '' : 'FULL_TIME') }}>Full-time</button><button className={`filter-chip ${query.toLowerCase() === 'design' ? 'selected' : ''}`} onClick={() => { setPage(1); setQuery(query.toLowerCase() === 'design' ? '' : 'Design') }}>Design {query.toLowerCase() === 'design' && <X size={12}/>}</button></div>}
           {view === 'My applications' && <div className="application-list">{applications === null ? <p>Loading your applications...</p> : applications.length === 0 ? <p>You have not applied to a role yet. Your application history will appear here.</p> : applications.map((application) => <article className="application-row" key={application.id}><div><strong>{application.role}</strong><span>{application.company} / {application.location}</span></div><span className="application-status">{application.status.replace(/_/g,' ')}</span><button className="view-job" onClick={() => void openTimeline(application.id)}>See progress <ArrowRight size={14}/></button></article>)}</div>}<div className="job-list">{visible.map((job, index) => <article className={`job-card ${job.featured ? 'featured-card' : ''}`} key={job.id} style={{ animationDelay: `${index * 55}ms` }}>
             <div className="job-card-top"><div className="company-mark" style={{ '--mark-color': job.color } as React.CSSProperties}>{job.mark}</div><button className={`save-button ${saved.includes(job.id) ? 'is-saved' : ''}`} aria-label={saved.includes(job.id) ? 'Remove saved job' : 'Save job'} onClick={() => toggleSaved(job.id)}><Bookmark size={18} fill={saved.includes(job.id) ? 'currentColor' : 'none'}/></button></div>
@@ -275,7 +302,8 @@ function App() {
     {settingsOpen && privacy && <div className="modal-backdrop" onClick={() => setSettingsOpen(false)}><section className="auth-modal settings-modal" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={() => setSettingsOpen(false)} aria-label="Close">X</button><div className="eyebrow results-eyebrow">ACCOUNT SETTINGS</div><h2>Your privacy, your choice.</h2><p className="auth-description">Control how employers and consultants can discover your profile.</p>{([['show_profile_to_recruiters','Show my profile to recruiters'],['searchable_by_name','Allow search by name'],['allow_consultant_outreach','Allow consultant outreach'],['allow_gig_invitations','Allow gig invitations'],['show_salary_expectation','Show my salary expectation']] as const).map(([key,label])=><label className="setting-row" key={key}><span>{label}</span><input type="checkbox" checked={privacy[key]} onChange={(event)=>setPrivacy({...privacy,[key]:event.target.checked})}/></label>)}{settingsMessage && <div className="auth-message">{settingsMessage}</div>}<button className="apply-button" onClick={()=>void saveSettings()} disabled={settingsBusy}>{settingsBusy ? 'Saving...' : 'Save settings'}</button></section></div>}
     {timeline && <div className="modal-backdrop" onClick={() => setTimeline(null)}><section className="auth-modal timeline-modal" onClick={(event) => event.stopPropagation()}><button className="modal-close" onClick={() => setTimeline(null)} aria-label="Close">X</button><div className="eyebrow results-eyebrow">APPLICATION TRANSPARENCY</div><h2>{timeline.role}</h2><p className="auth-description">{timeline.company} ? Current stage: {timeline.status.replace(/_/g,' ')}</p><ol className="timeline-list">{timeline.events.map((event,index)=><li key={`${event.changedAt}-${index}`}><span className="timeline-dot"/><div><strong>{event.toStatus.replace(/_/g,' ')}</strong><time>{new Date(event.changedAt).toLocaleString()}</time>{event.reason && <p>{event.reason}</p>}</div></li>)}</ol>{timeline.interviews.length>0&&<section className="scheduled-interviews"><h3>Interview schedule</h3>{timeline.interviews.map((interview,index)=><article key={`${interview.round}-${index}`}><strong>Round {interview.round} ? {interview.type.toLowerCase()}</strong><span>{new Date(interview.starts_at).toLocaleString()} to {new Date(interview.ends_at).toLocaleTimeString()}</span>{interview.location&&<span>{interview.location}</span>}</article>)}</section>}<p className="auth-description">This history is recorded by the hiring team. If a stage has no explanation, you can ask the employer for clarification.</p></section></div>}
     {authOpen && <div className="modal-backdrop" onClick={() => setAuthOpen(false)}><section className="auth-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close" onClick={() => setAuthOpen(false)} aria-label="Close"><X size={18}/></button><div className="auth-brand"><span className="brand-mark">t<span>.</span></span><span>talentra</span></div><div className="eyebrow results-eyebrow">YOUR NEXT CHAPTER</div><h2>{authMode === 'login' ? 'Welcome back.' : authMode === 'register' ? 'Start with the basics.' : 'Verify your email.'}</h2><p className="auth-description">{authMode === 'login' ? 'Sign in to manage your applications and saved roles.' : authMode === 'register' ? registerPersona === 'CONSULTANT' ? 'Create a consultant account to work with employers.' : 'Create a candidate account to find and apply for roles.' : 'Enter the verification token from your email.'}</p>
-      {authMode === 'verify' ? <form onSubmit={submitAuth} className="auth-form"><label>Verification token<input required value={verifyToken} onChange={(e) => setVerifyToken(e.target.value)} placeholder="Paste your one-time token"/></label><button className="apply-button" disabled={authBusy}>{authBusy ? 'Verifying…' : 'Verify email'}</button></form> : <form onSubmit={submitAuth} className="auth-form">{authMode === 'register' && <div className="auth-name-row"><label>First name<input name="firstName" required maxLength={80} placeholder="Alex"/></label><label>Last name<input name="lastName" required maxLength={80} placeholder="Morgan"/></label></div>}{authMode === 'register' && <label>Account type<select name="persona" value={registerPersona} onChange={(event) => setRegisterPersona(event.target.value as 'CANDIDATE' | 'CONSULTANT')}><option value="CANDIDATE">Candidate</option><option value="CONSULTANT">Consultant</option></select></label>}{authMode === 'register' && registerPersona === 'CONSULTANT' && <p className="auth-description">This choice is not a professional verification. Consultant access stays limited until Talentra reviews your qualifications.</p>}<label>Email address<input required type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input required type="password" minLength={authMode === 'register' ? 12 : 1} maxLength={128} value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder={authMode === 'register' ? 'At least 12 characters' : 'Your password'}/></label>{authMode === 'register' && <label className="terms-check"><input type="checkbox" required/> I agree to the terms and data processing policy.</label>}<button className="apply-button" disabled={authBusy}>{authBusy ? 'Please wait…' : authMode === 'login' ? 'Sign in' : 'Create account'} <ArrowRight size={16}/></button></form>}
+      {authMode === 'verify' ? <form onSubmit={submitAuth} className="auth-form"><label>Verification token<input required value={verifyToken} onChange={(e) => setVerifyToken(e.target.value)} placeholder="Paste your one-time token"/></label><button className="apply-button" disabled={authBusy}>{authBusy ? 'Verifying…' : 'Verify email'}</button></form> : <form onSubmit={submitAuth} className="auth-form">{authMode === 'register' && <div className="auth-name-row"><label>First name<input name="firstName" required maxLength={80} placeholder="Alex"/></label><label>Last name<input name="lastName" required maxLength={80} placeholder="Morgan"/></label></div>}{authMode === 'register' && <label>Account type<select name="persona" value={registerPersona} onChange={(event) => setRegisterPersona(event.target.value as 'CANDIDATE' | 'CONSULTANT' | 'EMPLOYER' | 'RECRUITER' | 'ADMIN')}><option value="CANDIDATE">Candidate</option><option value="CONSULTANT">Consultant</option><option value="EMPLOYER">Company / employer</option><option value="RECRUITER">Recruiter</option><option value="ADMIN">Platform admin</option></select></label>}{authMode === 'register' && registerPersona === 'CONSULTANT' && <p className="auth-description">This choice is not a professional verification. Consultant access stays limited until Talentra reviews your qualifications.</p>}<label>Email address<input required type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input required type="password" minLength={authMode === 'register' ? 12 : 1} maxLength={128} value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder={authMode === 'register' ? 'At least 12 characters' : 'Your password'}/></label>{authMode === 'register' && <label className="terms-check"><input type="checkbox" required/> I agree to the terms and data processing policy.</label>}<button className="apply-button" disabled={authBusy}>{authBusy ? 'Please wait…' : authMode === 'login' ? 'Sign in' : 'Create account'} <ArrowRight size={16}/></button></form>}
+      {authMode === 'login' && <div className="demo-roles"><span>Open a demo account</span><div>{(['CANDIDATE','CONSULTANT','EMPLOYER','RECRUITER','ADMIN'] as const).map((persona)=><button type="button" key={persona} onClick={() => void switchDemoRole(persona)}>{persona === 'EMPLOYER' ? 'Company' : persona.charAt(0)+persona.slice(1).toLowerCase()}</button>)}</div></div>}
       {authMessage && <div className="auth-message">{authMessage}</div>}{authMode === 'login' ? <button className="auth-switch" onClick={() => { setAuthMode('register'); setAuthMessage('') }}>New to Talentra? <strong>Create an account</strong></button> : authMode === 'register' ? <button className="auth-switch" onClick={() => { setAuthMode('login'); setAuthMessage('') }}>Already have an account? <strong>Sign in</strong></button> : <button className="auth-switch" onClick={() => setAuthMode('login')}>Back to <strong>sign in</strong></button>}</section></div>}
     {notice && <div className="toast"><span className="toast-check"><Check size={14}/></span>{notice}<button aria-label="Dismiss" onClick={() => setNotice('')}><X size={15}/></button></div>}
     {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><section className="job-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close" onClick={() => setSelected(null)} aria-label="Close"><X size={18}/></button><div className="company-mark modal-mark" style={{ '--mark-color': selected.color } as React.CSSProperties}>{selected.mark}</div><div className="modal-company">{selected.company} {selected.companyVerified && <span className="verified">Verified</span>}{selected.synthetic && <span className="synthetic-badge">Sample data</span>}</div><h2>{selected.role}</h2><div className="job-meta"><span><MapPin size={14}/>{selected.location}</span><i/><span>{selected.mode}</span><i/><span>{selected.type}</span></div><div className="modal-salary">{selected.salary}<span> / year</span></div><div className="modal-tags">{selected.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><h4>About the role</h4><p className="modal-description">{selected.description}</p><div className="modal-foot"><button className={`apply-button ${applied.includes(selected.id) ? 'applied' : ''}`} onClick={() => void apply(selected)}>{applied.includes(selected.id) ? <><Check size={16}/> Application started</> : <>Apply for this role <ArrowRight size={16}/></>}</button><button className={`modal-save ${saved.includes(selected.id) ? 'is-saved' : ''}`} onClick={() => toggleSaved(selected.id)}><Bookmark size={17} fill={saved.includes(selected.id) ? 'currentColor' : 'none'}/></button></div><p className="modal-note"><FileText size={13}/> You can review your application before it’s submitted.</p></section></div>}

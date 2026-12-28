@@ -46,6 +46,15 @@ export function HiringWorkspace({onSignIn,refreshKey}:{onSignIn:()=>void;refresh
   const load=async()=>{
     setBusy(true);setMessage('')
     try{
+      if(localStorage.getItem('talentra.demoToken')){
+        const lookups:HiringMeta={organisationTypes:[{code:'COMPANY',label:'Company'}],industries:[{id:'demo-industry',name:'Technology'}],cities:[{id:'demo-city',name:'Bengaluru'}],jobRoles:[{id:'demo-role',name:'Product & Design'}],employmentTypes:[{id:'demo-employment',name:'Full-time'}],workTypes:[{id:'demo-work',name:'Hybrid'}],skills:[{id:'demo-skill',name:'Product design'}]}
+        const orgs:Organisation[]=[{id:'demo-org',legal_name:'Northstar Labs Private Limited',display_name:'Northstar Labs',verification_status:'VERIFIED',is_primary_admin:true,can_post_jobs:true,can_manage_billing:true}]
+        setMeta(lookups);setOrganisations(orgs);setOrganisationId('demo-org')
+        setJobs([{id:'demo-job-1',title:'Senior Product Designer',reference_code:'TAL-1042',status:'PUBLISHED',application_count:18},{id:'demo-job-2',title:'Frontend Engineer',reference_code:'TAL-1048',status:'DRAFT',application_count:0},{id:'demo-job-3',title:'Product Marketing Lead',reference_code:'TAL-1051',status:'PUBLISHED',application_count:7}])
+        setMembers([{id:'demo-member-1',user_account_id:'demo-employer',email:'company@talentra.demo',role:'OWNER',is_primary_admin:true,can_post_jobs:true,can_manage_billing:true},{id:'demo-member-2',user_account_id:'demo-recruiter',email:'recruiter@talentra.demo',role:'RECRUITER',is_primary_admin:false,can_post_jobs:true,can_manage_billing:false}])
+        setCityId('demo-city');setIndustryId('demo-industry');setOrgType('COMPANY');setJobRoleId('demo-role');setEmploymentTypeId('demo-employment');setWorkTypeId('demo-work')
+        return
+      }
       const [lookups,orgs]=await Promise.all([hiringRepository.meta(),hiringRepository.organisations()])
       setMeta(lookups);setOrganisations(orgs)
       setOrganisationId((current)=>orgs.some((org)=>org.id===current)?current:orgs[0]?.id??'')
@@ -59,8 +68,8 @@ export function HiringWorkspace({onSignIn,refreshKey}:{onSignIn:()=>void;refresh
     finally{setBusy(false)}
   }
   useEffect(()=>{if(localStorage.getItem('talentra.accessToken'))void load();else {setMeta(null);setOrganisations([]);setJobs([]);setMembers([]);setApplicants([]);setOrganisationId('');setJobId('')}},[refreshKey])
-  useEffect(()=>{if(!organisationId)return;setJobId('');setApplicants([]);void hiringRepository.jobs(organisationId).then(setJobs).catch((error)=>setMessage(error instanceof Error?error.message:'Could not load jobs.'));void hiringRepository.members(organisationId).then(setMembers).catch((error)=>setMessage(error instanceof Error?error.message:'Could not load team.'))},[organisationId])
-  useEffect(()=>{if(!organisationId||!jobId)return;void hiringRepository.applicants(organisationId,jobId).then(setApplicants).catch((error)=>setMessage(error instanceof Error?error.message:'Could not load applicants.'))},[organisationId,jobId])
+  useEffect(()=>{if(!organisationId)return;setJobId('');setApplicants([]);if(localStorage.getItem('talentra.demoToken')){setJobs([{id:'demo-job-1',title:'Senior Product Designer',reference_code:'TAL-1042',status:'PUBLISHED',application_count:18},{id:'demo-job-2',title:'Frontend Engineer',reference_code:'TAL-1048',status:'DRAFT',application_count:0},{id:'demo-job-3',title:'Product Marketing Lead',reference_code:'TAL-1051',status:'PUBLISHED',application_count:7}]);setMembers([{id:'demo-member-1',user_account_id:'demo-employer',email:'company@talentra.demo',role:'OWNER',is_primary_admin:true,can_post_jobs:true,can_manage_billing:true},{id:'demo-member-2',user_account_id:'demo-recruiter',email:'recruiter@talentra.demo',role:'RECRUITER',is_primary_admin:false,can_post_jobs:true,can_manage_billing:false}]);return}void hiringRepository.jobs(organisationId).then(setJobs).catch((error)=>setMessage(error instanceof Error?error.message:'Could not load jobs.'));void hiringRepository.members(organisationId).then(setMembers).catch((error)=>setMessage(error instanceof Error?error.message:'Could not load team.'))},[organisationId])
+  useEffect(()=>{if(!organisationId||!jobId)return;if(localStorage.getItem('talentra.demoToken')){setApplicants([{id:'demo-applicant-1',candidate_id:'demo-candidate-1',first_name:'Maya',last_name:'Kapoor',headline:'Senior Product Designer',total_experience_months:84,status:'INTERVIEW_SCHEDULED',applied_at:'2026-12-24T09:00:00Z',cover_note:'Strong portfolio across B2B collaboration tools and design systems.',interview_rounds:1},{id:'demo-applicant-2',candidate_id:'demo-candidate-2',first_name:'Arjun',last_name:'Mehta',headline:'Product Designer',total_experience_months:60,status:'SHORTLISTED',applied_at:'2026-12-26T11:30:00Z',cover_note:'Interested in building thoughtful fintech experiences.',interview_rounds:0}]);return}void hiringRepository.applicants(organisationId,jobId).then(setApplicants).catch((error)=>setMessage(error instanceof Error?error.message:'Could not load applicants.'))},[organisationId,jobId])
 
   const createOrganisation=async(event:React.FormEvent<HTMLFormElement>)=>{
     event.preventDefault();if(!meta)return;setBusy(true);setMessage('')
